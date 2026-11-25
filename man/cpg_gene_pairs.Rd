@@ -20,7 +20,8 @@ cpg_gene_pairs(
   verbose = TRUE,
   age_group = c("adult", "child", "any"),
   require_detected = FALSE,
-  accuracy = getOption("cpgdirection.accuracy", "lower")
+  accuracy = getOption("cpgdirection.accuracy", "lower"),
+  coupling = FALSE
 )
 }
 \arguments{
@@ -135,6 +136,18 @@ interval in the tissue (never below 0.5) or its point estimate, as in
 \code{\link{cpg_expression_direction}}. Defaults to
 \code{getOption("cpgdirection.accuracy", "lower")}. See
 \code{\link{cpgd_accuracy_values}}.}
+
+\item{coupling}{\code{FALSE} (default) or \code{TRUE}: add the reported
+columns \code{coupling_score} and \code{coupled_share}, which say how
+likely the pair is to be coupled at all. \code{best_accuracy} is the
+probability the sign is right given coupling; it says nothing about
+whether the CpG and the gene move together in the first place, and in
+most evidence classes most pairs do not. Blood only; every other tissue
+gets \code{NA}. Directions, rungs, accuracies and the pair set never
+change, and \code{FALSE} returns the object as before. Needs the table
+\code{coupling_scores_blood} in the directory named by
+\code{options(cpgdirection.data_dir = )}; without it the columns are
+\code{NA} and a message says so.}
 }
 \value{
 A \code{data.table} of class \code{cpgd_pairs}, one row per
@@ -161,6 +174,17 @@ A \code{data.table} of class \code{cpgd_pairs}, one row per
       A weighting engine (e.g. DMSA's expected-sign estimator) can use
       \code{best_direction * (2 * best_accuracy - 1)}; \code{NA} where the
       pair abstains. \code{attr(result, "accuracy")} records the choice}
+    \item{coupling_score, coupled_share}{with \code{coupling = TRUE}, blood:
+      \code{coupling_score} is the modelled probability that a child-blood
+      scan of the size of HELIX finds the pair significant, from evidence
+      that does not come from HELIX (SMR, distance to the gene start,
+      measurement in other cohorts), cross-validated with whole genes
+      held out. \code{coupled_share} is the estimated share of
+      pairs at that score that carry a real association (Storey estimate,
+      monotone in the score). A weighting engine can use
+      \code{best_direction * (2 * best_accuracy - 1) * coupled_share}.
+      Reported only: neither column enters the ladder. \code{NA} where the
+      pair abstains or was not scored}
     \item{usable, abstain_reason}{pair-specific: one gene of a CpG can be
       usable while another abstains}
     \item{n_targets_for_cpg, is_coeffect}{co-effect accounting}

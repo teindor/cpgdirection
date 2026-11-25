@@ -137,6 +137,17 @@
 #'   \code{\link{cpg_expression_direction}}. Defaults to
 #'   \code{getOption("cpgdirection.accuracy", "lower")}. See
 #'   \code{\link{cpgd_accuracy_values}}.
+#' @param coupling \code{FALSE} (default) or \code{TRUE}: add the reported
+#'   columns \code{coupling_score} and \code{coupled_share}, which say how
+#'   likely the pair is to be coupled at all. \code{best_accuracy} is the
+#'   probability the sign is right given coupling; it says nothing about
+#'   whether the CpG and the gene move together in the first place, and in
+#'   most evidence classes most pairs do not. Blood only; every other tissue
+#'   gets \code{NA}. Directions, rungs, accuracies and the pair set never
+#'   change, and \code{FALSE} returns the object as before. Needs the table
+#'   \code{coupling_scores_blood} in the directory named by
+#'   \code{options(cpgdirection.data_dir = )}; without it the columns are
+#'   \code{NA} and a message says so.
 #'
 #' @return A \code{data.table} of class \code{cpgd_pairs}, one row per
 #'   CpG x gene pair, with (among others):
@@ -162,6 +173,17 @@
 #'       A weighting engine (e.g. DMSA's expected-sign estimator) can use
 #'       \code{best_direction * (2 * best_accuracy - 1)}; \code{NA} where the
 #'       pair abstains. \code{attr(result, "accuracy")} records the choice}
+#'     \item{coupling_score, coupled_share}{with \code{coupling = TRUE}, blood:
+#'       \code{coupling_score} is the modelled probability that a child-blood
+#'       scan of the size of HELIX finds the pair significant, from evidence
+#'       that does not come from HELIX (SMR, distance to the gene start,
+#'       measurement in other cohorts), cross-validated with whole genes
+#'       held out. \code{coupled_share} is the estimated share of
+#'       pairs at that score that carry a real association (Storey estimate,
+#'       monotone in the score). A weighting engine can use
+#'       \code{best_direction * (2 * best_accuracy - 1) * coupled_share}.
+#'       Reported only: neither column enters the ladder. \code{NA} where the
+#'       pair abstains or was not scored}
 #'     \item{usable, abstain_reason}{pair-specific: one gene of a CpG can be
 #'       usable while another abstains}
 #'     \item{n_targets_for_cpg, is_coeffect}{co-effect accounting}
@@ -222,7 +244,8 @@ cpg_gene_pairs <- function(cpgs,
                            verbose = TRUE,
                            age_group = c("adult", "child", "any"),
                            require_detected = FALSE,
-                           accuracy = getOption("cpgdirection.accuracy", "lower")) {
+                           accuracy = getOption("cpgdirection.accuracy", "lower"),
+                           coupling = FALSE) {
 
   tissue <- match.arg(tissue, CPGD_TISSUES)
   age_group <- match.arg(age_group)
@@ -602,12 +625,20 @@ cpg_gene_pairs <- function(cpgs,
             "gene_mode = \"pairwise\".", call. = FALSE)
   }
 
+  # ---- coupling = TRUE: two reported columns, joined strictly within
+  # cpg_id + target_gene. Nothing above reads them, so direction, rung,
+  # accuracy and the pair set are those of coupling = FALSE. ----------------
+  if (isTRUE(coupling)) {
+    out <- .cpgd_add_coupling(out, tissue, sources, verbose)
+  }
+
   # ---- column order and policy -------------------------------------------
   core <- c("input_id", "input", "cpg_id", "target_gene", "pair_id",
             "mapping_sources", "mapping_primary", "mapping_strength",
             "best_direction", "best_evidence", "best_rung", "best_confidence",
             "direction_tier", "probability_plus1", "best_expected_accuracy",
-            "best_accuracy", "usable", "abstain_reason",
+            "best_accuracy", "coupling_score", "coupled_share",
+            "usable", "abstain_reason",
             "n_targets_for_cpg", "is_coeffect",
             "has_manifest", "has_lookup", "has_measured_eqtm", "has_smr",
             "has_brain", "has_distal", "has_onco", "has_input_annotation",
@@ -656,9 +687,61 @@ cpg_gene_pairs <- function(cpgs,
   # set only off the adult default, so the default object is unchanged
   if (!identical(age_group, "adult")) data.table::setattr(out, "age_group", age_group)
   data.table::setattr(out, "accuracy", accuracy)
+  # set only when asked for, so the default object is unchanged
+  if (isTRUE(coupling)) data.table::setattr(out, "coupling", TRUE)
   data.table::setattr(out, "class", c("cpgd_pairs", class(out)))
   if (isTRUE(verbose)) .cpgd_message_print(out)
   invisible(out)
+}
+
+
+# The coupling table (blood): cpg_id, target_gene, coupling_score,
+# coupled_share. Served from options(cpgdirection.data_dir = ) only; it is not
+# a cpgdirectionData resource yet, so the thin build returns NULL.
+.cpgd_coupling_table <- function() {
+  .cpgd_data("coupling_scores_blood", required = FALSE)
+}
+
+# Adds coupling_score and coupled_share to a pair table by reference-safe
+# lookup (match on the pair key, no merge, so row order and every other
+# column stay exactly as they were). Abstaining pairs get NA: a coupling
+# value without a direction has nothing to weight.
+.cpgd_add_coupling <- function(out, tissue, sources = NULL, verbose = TRUE) {
+  cs <- rep(NA_real_, nrow(out))
+  sh <- rep(NA_real_, nrow(out))
+  if (!identical(tissue, "blood")) {
+    if (isTRUE(verbose)) {
+      message("coupling: scores exist for blood only; coupling_score and ",
+              "coupled_share are NA for tissue = \"", tissue, "\".")
+    }
+  } else {
+    CP <- .cpgd_source_table(sources, "coupling", .cpgd_coupling_table)
+    need <- c("cpg_id", "target_gene", "coupling_score", "coupled_share")
+    if (is.null(CP) || !nrow(CP) || !all(need %in% names(CP))) {
+      if (isTRUE(verbose)) {
+        message("coupling: the table coupling_scores_blood is not available ",
+                "(put it in the directory named by ",
+                "options(cpgdirection.data_dir = )); coupling_score and ",
+                "coupled_share are NA.")
+      }
+    } else if (nrow(out)) {
+      k <- match(paste(out$cpg_id, toupper(out$target_gene), sep = "\r"),
+                 paste(CP$cpg_id, toupper(CP$target_gene), sep = "\r"))
+      ok <- !is.na(k) & out$usable %in% TRUE
+      cs[ok] <- as.numeric(CP$coupling_score[k[ok]])
+      sh[ok] <- as.numeric(CP$coupled_share[k[ok]])
+      if (isTRUE(verbose)) {
+        message(sprintf(paste0("coupling: %s of %s usable pair(s) scored; ",
+                               "median coupled share %.2f."),
+                        format(sum(ok), big.mark = ","),
+                        format(sum(out$usable %in% TRUE), big.mark = ","),
+                        if (any(ok)) stats::median(sh[ok]) else NA_real_))
+      }
+    }
+  }
+  data.table::set(out, j = "coupling_score", value = cs)
+  data.table::set(out, j = "coupled_share", value = sh)
+  out
 }
 
 

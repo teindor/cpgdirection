@@ -1,5 +1,36 @@
 # cpgdirection 1.1.0 (in development -- lands after Bioconductor accepts 0.99.x)
 
+* **`cpg_gene_pairs(coupling = TRUE)`: is the pair coupled at all?
+  Two reported columns, off by default.**
+  - **What.** `coupling_score` and `coupled_share`, for blood.
+    `coupling_score` is the modelled probability that a child-blood scan of
+    the size of HELIX finds the pair significant. It is built from evidence
+    that does not come from HELIX (SMR p, rung, instruments, replication and
+    outcome; distance to the gene start; measurement in another blood cohort
+    or another tissue; manifest, distal and tumour flags) and cross-validated
+    with whole genes held out. `coupled_share` is the estimated share of
+    pairs at that score that carry a real association (Storey estimate,
+    monotone in the score).
+  - **Why.** `best_accuracy` is the probability the sign is right given
+    coupling. It does not say whether the CpG and the gene move together in
+    the first place, and in most evidence classes most pairs do not: among
+    the ladder pairs HELIX tested, the estimated coupled share is about 0.51
+    for replicated SMR pairs, 0.24 for moderate SMR pairs, 0.14 for
+    single-tissue catalogue pairs and 0.12 for distance-only pairs. A set
+    statistic that weights by accuracy alone is diluted by the uncoupled
+    majority.
+  - **Use.** A weighting engine can take
+    `best_direction * (2 * best_accuracy - 1) * coupled_share`.
+  - **Data.** The table `coupling_scores_blood` (cpg_id, target_gene,
+    coupling_score, coupled_share), read from the directory named by
+    `options(cpgdirection.data_dir = )`. It is not a cpgdirectionData
+    resource yet; without it the two columns are `NA` and a message says so.
+  - **Limits.** Trained on children's blood. One external check so far (an
+    adult lupus case-control data set). Other tissues get `NA`.
+  - **Unchanged.** Directions, rungs, accuracies, usability and the pair
+    set. Neither column enters the ladder. `coupling = FALSE` returns the
+    object exactly as before, without the columns and without the
+    `coupling` attribute.
 * **`cpgd_cpg_annotation()`: where a CpG is, in hg19, hg38 and T2T-CHM13,
   for every probe of the four arrays.**
   - **What.** One row per probe ID, as your data name it (bare 450K and
