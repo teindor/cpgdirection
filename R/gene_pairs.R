@@ -131,10 +131,23 @@
 #'   target nor supply a direction; measured, catalogue, manifest and
 #'   distance evidence are untouched. A message reports how many pairs were
 #'   dropped. Ignored, with a warning, for any other \code{age_group}.
-#' @param accuracy \code{"lower"} (default) or \code{"median"}: which single
-#'   number \code{best_accuracy} carries, the lower bound of the source's 95\%
-#'   interval in the tissue (never below 0.5) or its point estimate, as in
-#'   \code{\link{cpg_expression_direction}}. Defaults to
+#' @param accuracy \code{"lower"} (default), \code{"median"} or
+#'   \code{"contrast"}: which single number \code{best_accuracy} carries.
+#'   \code{"lower"} and \code{"median"} are the lower bound of the source's
+#'   95\% interval in the tissue (never below 0.5) or its point estimate, as
+#'   in \code{\link{cpg_expression_direction}}: the probability that the sign
+#'   is right for a pair that is coupled across people. \code{"contrast"}
+#'   (blood only, off by default) answers a different question: when a CpG
+#'   and its gene both differ between two groups, how often does the called
+#'   sign match the direction the two moved, net of the contrast's own share
+#'   of positive and negative pairs. It is read per pair from the table
+#'   \code{contrast_accuracy_blood} (directory named by
+#'   \code{options(cpgdirection.data_dir = )}), is never below 0.5, and is
+#'   0.5 (no weight) for a called pair the table does not hold. Directions,
+#'   rungs, usability and the pair set are those of \code{"lower"}; only
+#'   \code{best_accuracy} changes, and \code{best_expected_accuracy} keeps
+#'   describing the across-people validation. For any other tissue the
+#'   call falls back to \code{"lower"} with a message. Defaults to
 #'   \code{getOption("cpgdirection.accuracy", "lower")}. See
 #'   \code{\link{cpgd_accuracy_values}}.
 #' @param coupling \code{FALSE} (default) or \code{TRUE}: add the reported
@@ -148,6 +161,16 @@
 #'   \code{coupling_scores_blood} in the directory named by
 #'   \code{options(cpgdirection.data_dir = )}; without it the columns are
 #'   \code{NA} and a message says so.
+#' @param celltype \code{FALSE} (default) or \code{TRUE}: add the reported
+#'   columns \code{celltype_n}, \code{celltype_direction},
+#'   \code{celltype_cells} and \code{celltype_conflict}, which say whether
+#'   the pair is a significant cis eQTM inside purified adult blood cell
+#'   types (BLUEPRINT monocytes, neutrophils and naive CD4 T cells) and with
+#'   which sign. Whole-blood eQTMs mix regulation inside cells with
+#'   differences in cell composition; a pair that holds inside a purified
+#'   cell type is free of the second. Blood only; every other tissue gets
+#'   \code{NA}. Directions, rungs, accuracies and the pair set never change,
+#'   and \code{FALSE} returns the object as before.
 #'
 #' @return A \code{data.table} of class \code{cpgd_pairs}, one row per
 #'   CpG x gene pair, with (among others):
@@ -184,6 +207,19 @@
 #'       \code{best_direction * (2 * best_accuracy - 1) * coupled_share}.
 #'       Reported only: neither column enters the ladder. \code{NA} where the
 #'       pair abstains or was not scored}
+#'     \item{celltype_n, celltype_direction, celltype_cells,
+#'       celltype_conflict}{with \code{celltype = TRUE}, blood:
+#'       \code{celltype_n} is the number of purified adult cell types (1 to 3;
+#'       monocytes, neutrophils, naive CD4 T cells of BLUEPRINT, 127 to 193
+#'       donors each) in which the pair is a significant cis eQTM within
+#'       250 kb, \code{celltype_cells} names them, and
+#'       \code{celltype_direction} is the sign of the association there
+#'       (\code{NA}, with \code{celltype_conflict = TRUE}, when cell types
+#'       disagree). \code{NA} in \code{celltype_n} means the pair was not
+#'       significant in any of the three or was not tested (beyond 250 kb, or
+#'       the CpG or gene is absent from those data). Reported only: none of
+#'       these columns enters the ladder, and they are filled whether or not
+#'       the pair is usable}
 #'     \item{usable, abstain_reason}{pair-specific: one gene of a CpG can be
 #'       usable while another abstains}
 #'     \item{n_targets_for_cpg, is_coeffect}{co-effect accounting}
@@ -245,12 +281,17 @@ cpg_gene_pairs <- function(cpgs,
                            age_group = c("adult", "child", "any"),
                            require_detected = FALSE,
                            accuracy = getOption("cpgdirection.accuracy", "lower"),
-                           coupling = FALSE) {
+                           coupling = FALSE,
+                           celltype = FALSE) {
 
   tissue <- match.arg(tissue, CPGD_TISSUES)
   age_group <- match.arg(age_group)
   require_detected <- .cpgd_require_detected(age_group, require_detected)
-  accuracy <- .cpgd_accuracy_arg(accuracy)
+  accuracy <- .cpgd_accuracy_arg(accuracy, contrast = TRUE)
+  # "contrast" resolves exactly as "lower" does and replaces the one number
+  # at the end, so nothing upstream can depend on it
+  want_contrast <- identical(accuracy, "contrast")
+  if (want_contrast) accuracy <- "lower"
   gene_mode <- match.arg(gene_mode)
   annotation_mode <- match.arg(annotation_mode)
   probe_qc <- match.arg(probe_qc)
@@ -625,11 +666,24 @@ cpg_gene_pairs <- function(cpgs,
             "gene_mode = \"pairwise\".", call. = FALSE)
   }
 
+  # ---- accuracy = "contrast": best_accuracy re-read per pair from the
+  # contrast table; every other column is that of accuracy = "lower". -------
+  if (want_contrast) {
+    ca <- .cpgd_apply_contrast_accuracy(out, tissue, sources, verbose)
+    out <- ca$out
+    if (isTRUE(ca$applied)) accuracy <- "contrast"
+  }
+
   # ---- coupling = TRUE: two reported columns, joined strictly within
   # cpg_id + target_gene. Nothing above reads them, so direction, rung,
   # accuracy and the pair set are those of coupling = FALSE. ----------------
   if (isTRUE(coupling)) {
     out <- .cpgd_add_coupling(out, tissue, sources, verbose)
+  }
+  # ---- celltype = TRUE: four reported columns from the within-cell-type
+  # eQTM table, joined the same way and with the same guarantee. -----------
+  if (isTRUE(celltype)) {
+    out <- .cpgd_add_celltype(out, tissue, sources, verbose)
   }
 
   # ---- column order and policy -------------------------------------------
@@ -638,6 +692,8 @@ cpg_gene_pairs <- function(cpgs,
             "best_direction", "best_evidence", "best_rung", "best_confidence",
             "direction_tier", "probability_plus1", "best_expected_accuracy",
             "best_accuracy", "coupling_score", "coupled_share",
+            "celltype_n", "celltype_direction", "celltype_cells",
+            "celltype_conflict",
             "usable", "abstain_reason",
             "n_targets_for_cpg", "is_coeffect",
             "has_manifest", "has_lookup", "has_measured_eqtm", "has_smr",
@@ -689,9 +745,61 @@ cpg_gene_pairs <- function(cpgs,
   data.table::setattr(out, "accuracy", accuracy)
   # set only when asked for, so the default object is unchanged
   if (isTRUE(coupling)) data.table::setattr(out, "coupling", TRUE)
+  if (isTRUE(celltype)) data.table::setattr(out, "celltype", TRUE)
   data.table::setattr(out, "class", c("cpgd_pairs", class(out)))
   if (isTRUE(verbose)) .cpgd_message_print(out)
   invisible(out)
+}
+
+
+# The contrast-accuracy table (blood): cpg_id, target_gene,
+# contrast_accuracy. Built by tools/build_contrast_accuracy.R from purified
+# blood cell contrasts; served from options(cpgdirection.data_dir = ) only.
+.cpgd_contrast_accuracy_table <- function() {
+  .cpgd_data("contrast_accuracy_blood", required = FALSE)
+}
+
+# accuracy = "contrast": replaces best_accuracy of the called pairs by the
+# per-pair contrast figure (never below 0.5; 0.5 where the table has no row,
+# so every called direction still carries a weight). Lookup on the pair key,
+# no merge: row order and every other column stay exactly as they were. An
+# explicit request that cannot be honoured stops; another tissue falls back.
+.cpgd_apply_contrast_accuracy <- function(out, tissue, sources = NULL,
+                                          verbose = TRUE) {
+  if (!identical(tissue, "blood")) {
+    message("accuracy = \"contrast\" exists for blood only; best_accuracy is ",
+            "the \"lower\" figure for tissue = \"", tissue, "\".")
+    return(list(out = out, applied = FALSE))
+  }
+  CA <- .cpgd_source_table(sources, "contrast_accuracy",
+                           .cpgd_contrast_accuracy_table)
+  need <- c("cpg_id", "target_gene", "contrast_accuracy")
+  if (is.null(CA) || !nrow(CA) || !all(need %in% names(CA))) {
+    stop("accuracy = \"contrast\" needs the table contrast_accuracy_blood ",
+         "(columns cpg_id, target_gene, contrast_accuracy) in the directory ",
+         "named by options(cpgdirection.data_dir = ).", call. = FALSE)
+  }
+  if (nrow(out) && "best_accuracy" %in% names(out)) {
+    k <- match(paste(out$cpg_id, toupper(out$target_gene), sep = "\r"),
+               paste(CA$cpg_id, toupper(CA$target_gene), sep = "\r"))
+    called <- !is.na(out$best_accuracy)
+    v <- as.numeric(CA$contrast_accuracy[k])
+    v[!is.finite(v)] <- 0.5
+    v <- pmin(pmax(v, 0.5), 1)
+    acc <- out$best_accuracy
+    acc[called] <- v[called]
+    data.table::set(out, j = "best_accuracy", value = acc)
+    if (isTRUE(verbose)) {
+      message(sprintf(paste0("accuracy = \"contrast\": %s of %s called pair(s) ",
+                             "found in the table; %s carry more than 0.5 ",
+                             "(median of those %.2f)."),
+                      format(sum(called & !is.na(k)), big.mark = ","),
+                      format(sum(called), big.mark = ","),
+                      format(sum(called & v > 0.5), big.mark = ","),
+                      if (any(called & v > 0.5)) stats::median(v[called & v > 0.5]) else NA_real_))
+    }
+  }
+  list(out = out, applied = TRUE)
 }
 
 
@@ -878,4 +986,62 @@ print.cpgd_pairs <- function(x, ...) {
     if (nrow(x) > 10) cat(sprintf("... %d more rows\n", nrow(x) - 10))
   }
   invisible(x)
+}
+
+
+# The within-cell-type eQTM table (blood): cpg_id, target_gene, celltype_n,
+# celltype_direction, celltype_cells, celltype_conflict; one row per pair that
+# is a significant cis eQTM in at least one purified adult cell type
+# (tools/build_celltype_eqtms.R). Small enough to ship in inst/extdata.
+.cpgd_celltype_table <- function() {
+  .cpgd_data("celltype_eqtms_blood", required = FALSE)
+}
+
+# Adds the four celltype_* columns to a pair table by lookup on the pair key
+# (no merge: row order and every other column stay exactly as they were).
+# Unlike the coupling columns these describe an observation, not a weight, so
+# they are filled for abstaining pairs too.
+.cpgd_add_celltype <- function(out, tissue, sources = NULL, verbose = TRUE) {
+  n <- nrow(out)
+  cn <- rep(NA_integer_, n)
+  cd <- rep(NA_integer_, n)
+  cc <- rep(NA_character_, n)
+  cf <- rep(NA, n)
+  if (!identical(tissue, "blood")) {
+    if (isTRUE(verbose)) {
+      message("celltype: the within-cell-type table is for blood only; the ",
+              "celltype_* columns are NA for tissue = \"", tissue, "\".")
+    }
+  } else {
+    CT <- .cpgd_source_table(sources, "celltype", .cpgd_celltype_table)
+    need <- c("cpg_id", "target_gene", "celltype_n", "celltype_direction",
+              "celltype_cells", "celltype_conflict")
+    if (is.null(CT) || !nrow(CT) || !all(need %in% names(CT))) {
+      if (isTRUE(verbose)) {
+        message("celltype: the table celltype_eqtms_blood is not available; ",
+                "the celltype_* columns are NA.")
+      }
+    } else if (n) {
+      k <- match(paste(out$cpg_id, toupper(out$target_gene), sep = "\r"),
+                 paste(CT$cpg_id, toupper(CT$target_gene), sep = "\r"))
+      ok <- !is.na(k)
+      cn[ok] <- as.integer(CT$celltype_n[k[ok]])
+      cd[ok] <- as.integer(CT$celltype_direction[k[ok]])
+      cc[ok] <- as.character(CT$celltype_cells[k[ok]])
+      cf[ok] <- as.logical(CT$celltype_conflict[k[ok]])
+      if (isTRUE(verbose)) {
+        message(sprintf(paste0("celltype: %s of %s pair(s) are significant ",
+                               "eQTMs in at least one purified cell type ",
+                               "(%s in two or more)."),
+                        format(sum(ok), big.mark = ","),
+                        format(n, big.mark = ","),
+                        format(sum(cn >= 2L, na.rm = TRUE), big.mark = ",")))
+      }
+    }
+  }
+  data.table::set(out, j = "celltype_n", value = cn)
+  data.table::set(out, j = "celltype_direction", value = cd)
+  data.table::set(out, j = "celltype_cells", value = cc)
+  data.table::set(out, j = "celltype_conflict", value = cf)
+  out
 }

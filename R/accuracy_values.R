@@ -153,12 +153,20 @@ cpgd_accuracy_values <- function() .cpgd_accuracy_values_table()
 
 # The accuracy argument: "lower" (default) or "median"; the session option
 # cpgdirection.accuracy supplies the default.
-.cpgd_accuracy_arg <- function(accuracy) {
+.cpgd_accuracy_arg <- function(accuracy, contrast = FALSE) {
   if (is.null(accuracy)) accuracy <- "lower"
+  if (is.character(accuracy) && length(accuracy) == 1L && !is.na(accuracy) &&
+      identical(accuracy, "contrast") && !isTRUE(contrast)) {
+    stop('accuracy = "contrast" is available in cpg_gene_pairs() only; use ',
+         '"lower" or "median" here.', call. = FALSE)
+  }
+  ok <- c("lower", "median", if (isTRUE(contrast)) "contrast")
   if (!is.character(accuracy) || length(accuracy) != 1L || is.na(accuracy) ||
-      !accuracy %in% c("lower", "median")) {
-    stop('`accuracy` must be "lower" or "median" (or set ',
-         'options(cpgdirection.accuracy = ...) to one of them).', call. = FALSE)
+      !accuracy %in% ok) {
+    stop('`accuracy` must be "lower" or "median"',
+         if (isTRUE(contrast)) ' (or "contrast", blood only)' else "",
+         ' (or set options(cpgdirection.accuracy = ...) to one of them).',
+         call. = FALSE)
   }
   accuracy
 }

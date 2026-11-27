@@ -1,5 +1,62 @@
 # cpgdirection 1.1.0 (in development -- lands after Bioconductor accepts 0.99.x)
 
+* **`cpg_gene_pairs(accuracy = "contrast")`: a second accuracy for group
+  contrasts, read into `best_accuracy`. Blood only, off by default (PI
+  direction of 25 Nov 2026: what shows an advantage must reach
+  `best_accuracy`, the number DMSA weights by).**
+  - **Why.** `best_accuracy` (`"lower"`, `"median"`) is validated on
+    variation across people: given that a pair is coupled, is the sign right.
+    A group contrast asks something else: when a CpG and its gene both
+    differ between two groups, does the called sign match the way they
+    moved. Across 15 contrasts of purified blood cell types (GSE110554
+    methylation, GSE107011 expression) the answer, net of each contrast's
+    own share of positive and negative pairs, was 0.65 for negative calls
+    measured in blood, 0.57 to 0.58 for positive calls measured in blood, 0.60 for
+    negative onco-consensus calls, and 0.46 to 0.52 for every SMR band
+    whatever its across-people accuracy (0.58 to 0.96).
+  - **What.** With `accuracy = "contrast"` the `best_accuracy` of every
+    called blood pair is read from the table `contrast_accuracy_blood`
+    (directory named by `options(cpgdirection.data_dir = )`): the fitted
+    probability from rung, ladder sign, coupling score band, distance band,
+    within-cell-type eQTM and the number of genes the CpG is paired with.
+    Never below 0.5, so a weight never reverses a sign; 0.5 for a called
+    pair the table does not hold. Built by
+    `tools/build_contrast_accuracy.R`; report in
+    `tools/reports/build_contrast_accuracy.md`.
+  - **Held-out check.** Each contrast predicted from the six contrasts that
+    share neither of its cell types: predicted 0.46 to 0.70 across eight
+    bands, observed 0.47 to 0.66, in the same order throughout.
+  - **Unchanged.** Directions, rungs, usability, the pair set,
+    `best_expected_accuracy` and the default (`"lower"`). The value is
+    accepted by `cpg_gene_pairs()` only; any other tissue falls back to
+    `"lower"` with a message; a missing table stops the call.
+* **`cpg_gene_pairs(celltype = TRUE)`: does the pair hold inside a purified
+  cell type? Four reported columns, off by default (PI ruling of 25 Nov
+  2026: BLUEPRINT moves from yardstick to source; this is the first step).**
+  - **What.** `celltype_n` (1 to 3), `celltype_direction`, `celltype_cells`
+    and `celltype_conflict`, for blood: in how many purified adult cell types
+    (BLUEPRINT monocytes, neutrophils, naive CD4 T cells; 192, 193 and 127
+    donors) the pair is a significant cis eQTM within 250 kb, in which, and
+    with which sign. 43,086 pairs (34,712 in one cell type, 6,465 in two,
+    1,909 in three; 368 with opposite signs between cell types, whose
+    direction is `NA`). Table `celltype_eqtms_blood` in `inst/extdata`,
+    built by `tools/build_celltype_eqtms.R` from the pooled table of
+    `tools/build_blueprint_yardstick.py`.
+  - **Why.** A whole-blood eQTM mixes regulation inside cells with
+    differences in cell composition. In an adult case-control data set
+    (lupus, cell fractions adjusted) the BLUEPRINT sign was right, among
+    co-significant pairs, for 63% of the pairs held by one cell type, 69% by
+    two and 87% by three (n = 443, 78 and 30); inside the measured class the
+    ladder's sign was right for 75% of the pairs BLUEPRINT holds against 54%
+    of the rest (n = 202 and 607).
+  - **Held-out checks.** Leaving one cell type out, the other two give its
+    sign at 0.975 (monocytes), 0.967 (neutrophils) and 0.949 (T cells) on
+    the pairs they share; against the HELIX child-blood scan the signs agree
+    at 0.963, 0.985 and 0.993 for pairs held by one, two and three cell
+    types.
+  - **Unchanged.** Directions, rungs, accuracies, usability and the pair
+    set. No column enters the ladder; BLUEPRINT does not vote yet.
+    `celltype = FALSE` returns the object exactly as before.
 * **`cpg_gene_pairs(coupling = TRUE)`: is the pair coupled at all?
   Two reported columns, off by default.**
   - **What.** `coupling_score` and `coupled_share`, for blood.
