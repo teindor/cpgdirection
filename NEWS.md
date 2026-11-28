@@ -45,8 +45,11 @@
   - **Before any public release.** The Li et al. 2021 preprint is licensed
     CC BY-NC-ND 4.0; the rows derived from its Supplementary Table 2 need
     the authors' agreement or an openly licensed source (see
-    `inst/scripts/make-extdata.md`). The BLUEPRINT terms for derived pair
-    tables are not yet checked.
+    `inst/scripts/make-extdata.md`). BLUEPRINT: the consortium's Data Reuse
+    statement (read 28 Nov 2026) sets a publication-priority rule that
+    ended with the first major Project paper and carries no clause on
+    redistributing derived results; it requires an acknowledgment, now in
+    `?cpgd_measured_eqtms`.
 * **`cpg_gene_pairs(accuracy = "contrast")`: a second accuracy for group
   contrasts, read into `best_accuracy`. Blood only, off by default (PI
   direction of 25 Nov 2026: what shows an advantage must reach
