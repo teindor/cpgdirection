@@ -1,5 +1,52 @@
 # cpgdirection 1.1.0 (in development -- lands after Bioconductor accepts 0.99.x)
 
+* **Two adult-blood sources join the measured layer: BIOS whole blood and
+  the BLUEPRINT purified cells (PI ruling of 28 Nov 2026). Blood grows from
+  46,790 to 90,023 measured pairs.**
+  - **BIOS whole blood** (Li et al. 2021, bioRxiv,
+    doi:10.1101/2021.12.17.473125, Supplementary Table 2; six Dutch cohorts,
+    n = 2,905, 450K, RNA-seq, FDR below 0.05): 24,305 pairs within 250 kb,
+    cohort `BIOS_2021_blood`, source `bios_li2021`. Sign agreement with the
+    blood pairs already measured: 0.961 (n = 7,083, Wilson 0.957 to 0.966).
+  - **BLUEPRINT monocytes, neutrophils and naive CD4 T cells** (Chen et al.
+    2016, Cell, doi:10.1016/j.cell.2016.10.026; 192, 193 and 127 donors):
+    42,819 pairs, cohorts `BLUEPRINT_monocytes`, `BLUEPRINT_neutrophils` and
+    `BLUEPRINT_Tcells`, source `blueprint_chen2016`; 0.969 (n = 13,097,
+    Wilson 0.966 to 0.972). The three cell types are one donor group
+    (`.cpgd_donor_group()`): they vote as three cohorts and never make a
+    pair "replicated" on their own. This is the second step of the 25 Nov
+    ruling: BLUEPRINT now votes.
+  - **Table.** The two agree with each other at 0.970 on 7,316 shared pairs.
+    545 blood pairs are dropped as cohort ties and 77 existing blood pairs
+    change sign. Pairs seen in two or more donor groups with every cohort
+    agreeing: 7,159 to 20,503. Scripts:
+    `tools/ingest_bios_blueprint_measured.R`,
+    `tools/build_bios_blueprint_extdata.R`; reports in `tools/reports/`.
+  - **Ladder validation rerun** (`tools/validate_rung_accuracy.R`,
+    `R/rung_accuracy_table.R`). BLUEPRINT stays a held-out adult-blood fold
+    and, like MESA, never scores its own fold. BIOS is not a fold: its
+    cohorts contributed to eQTLGen and GoDMC, the data of the SMR arms.
+    Only the measured-blood rows change. Adult blood: two or more donor
+    groups 0.984 [0.980, 0.986] on 6,803 yardstick pairs (was 0.987 on
+    4,542); one donor group 0.950 [0.946, 0.954] on 10,425 (was 0.954 on
+    9,587). Child blood: 0.987 on 827 (was 0.988 on 323) and 0.932 on 1,222
+    (was 0.954 on 631). A blood sign carried into solid tissue: 0.907 on
+    4,377 (was 0.928 on 2,208) and 0.809 on 4,737 (was 0.838 on 4,287); into
+    nasal epithelium: 0.951 on 243 and 0.832 on 339.
+  - **Ladder order.** Unchanged in blood and nasal epithelium. In solid
+    tissue a blood sign from one donor group moves from rank 7 to rank 9,
+    below the distance band within 0.5 kb and the tier B catalogue
+    consensus.
+  - **Not rebuilt here.** The coupling table and the contrast accuracy
+    table (`coupling = TRUE`, `accuracy = "contrast"`) were built on the
+    earlier pair set; a pair the new sources add has no row there until
+    they are rebuilt. The SMR layer and its per-pair accuracies are
+    unchanged.
+  - **Before any public release.** The Li et al. 2021 preprint is licensed
+    CC BY-NC-ND 4.0; the rows derived from its Supplementary Table 2 need
+    the authors' agreement or an openly licensed source (see
+    `inst/scripts/make-extdata.md`). The BLUEPRINT terms for derived pair
+    tables are not yet checked.
 * **`cpg_gene_pairs(accuracy = "contrast")`: a second accuracy for group
   contrasts, read into `best_accuracy`. Blood only, off by default (PI
   direction of 25 Nov 2026: what shows an advantage must reach
@@ -190,12 +237,13 @@
     monocytes, neutrophils, T cells of about 200 donors) is a yardstick only:
     43,086 pairs from the pooled union of two pre-specified adjustments
     (sex and age; plus 5 principal components of each data type), one
-    false-discovery pass over both. It does not vote in the blood table; its
-    cell types become separate contexts in a later release.
+    false-discovery pass over both. It did not vote in the blood table at
+    this step (from 28 Nov 2026 it does: first entry above).
   - Child blood (HELIX) and nasal epithelium (EVA-PR) are unchanged.
   - Every figure of `cpgd_accuracy_values()` is regenerated. In adult blood:
-    measured in two or more cohorts 0.987, one study 0.954, catalogue
-    consensus 0.73, the blood model's tier A alone 0.70.
+    measured in two or more cohorts 0.987, one study 0.954 (0.984 and 0.950
+    after the 28 Nov sources), catalogue consensus 0.73, the blood model's
+    tier A alone 0.70.
 
 * **Reported tissue contexts and region flags** (information only; they
   never vote and never supply or change `best_direction`).

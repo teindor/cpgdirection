@@ -139,11 +139,52 @@ Directly measured cis-eQTM pairs with a replicated sign, 106,188 rows
   donor groups with every cohort agreeing 3,730 to 6,891 (solid) and 6,333
   to 7,159 (blood). Appraised with the same test and not included (below
   0.85): retina, liver, pancreatic islets, fibroblasts.
+* **Blood sources added 28 Nov 2026 (1.1.0).** BIOS whole blood and the
+  BLUEPRINT purified cells, each at 0.85 or better against the blood pairs
+  already measured. Read by `tools/ingest_bios_blueprint_measured.R`
+  (writes `tools/out/measured_eqtms_add_bios_blueprint.csv.gz`; report in
+  `tools/reports/ingest_bios_blueprint_measured.md`), folded in by
+  `tools/build_bios_blueprint_extdata.R` (report in
+  `tools/reports/build_bios_blueprint_extdata.md`):
+  - Li et al. 2021 (bioRxiv, doi:10.1101/2021.12.17.473125), BIOS whole
+    blood, six Dutch cohorts (CODAM, LLS 660Q and Omni, Rotterdam Study,
+    LifeLines, NTR; n = 2,905), 450K, RNA-seq; Supplementary Table 2
+    (`media-19.xlsx`, 39,002 rows, 38,997 pairs at FDR < 0.05), saved as
+    `bios_li2021_s2.csv.gz`. The gene's TSS is taken from the Ensembl GRCh37
+    gene table of the BLUEPRINT build (`ref_gene_grch37.tsv.gz`), the CpG
+    position from the table itself; 173 rows name a gene the table does not
+    hold and 14,524 lie beyond 250 kb. 24,305 pairs kept, cohort
+    `BIOS_2021_blood`, source `bios_li2021`, blood; 0.961 against measured
+    blood (n = 7,083), 0.944 against all shared measured pairs (n = 8,528).
+  - Chen et al. 2016 (Cell, doi:10.1016/j.cell.2016.10.026), BLUEPRINT
+    monocytes, neutrophils and naive CD4 T cells (192, 193 and 127 donors),
+    450K, RNA-seq: the pooled cis eQTMs of
+    `tools/build_blueprint_yardstick.py` (below). One vote per cell type;
+    267 pairs the cell types tie on are dropped; 42,819 pairs kept, cohorts
+    `BLUEPRINT_monocytes`, `BLUEPRINT_neutrophils`, `BLUEPRINT_Tcells` (one
+    donor group), source `blueprint_chen2016`, blood; 0.969 against
+    measured blood (n = 13,097), 0.946 against all shared measured pairs
+    (n = 15,180).
+
+  BIOS against BLUEPRINT on shared pairs: 0.970 (n = 7,316). Blood 46,790
+  to 90,023 pairs; 545 pairs dropped as ties, 77 existing blood signs
+  change; pairs in two or more donor groups with every cohort agreeing
+  7,159 to 20,503. BLUEPRINT stays a held-out adult-blood fold of
+  `tools/validate_rung_accuracy.R` (its own donor group is excluded there);
+  BIOS is not a fold (its cohorts contributed to eQTLGen and GoDMC, the
+  data of the SMR arms).
+  **Before any public release:** the Li et al. 2021 preprint is licensed
+  CC BY-NC-ND 4.0, so rows derived from its Supplementary Table 2 need
+  either the authors' agreement or a source with open terms (the authors'
+  Zenodo record 10.5281/zenodo.4666994 is CC BY 4.0; whether it holds the
+  same pairs is not yet checked). The BLUEPRINT data terms for
+  redistributing derived pair tables are not yet checked either.
 * **Columns.** `cpg_id`, `target_gene`, `tissue`, `direction` (+1/-1),
   `tss_dist` (signed CpG-TSS distance, bp), `n_cohorts`, `cohort_agreement`,
   `cohorts`, `source` (`eqtm_atlas`, `helix_dryad_2022`, `wang2021_S2`,
   `kreitmaier2026_msk`, `liu2022_kidney`, `delahaye2018_placenta`,
-  `voisin2016_adipose`, `kennedy2018_gtp` or `packaged_v1`).
+  `voisin2016_adipose`, `kennedy2018_gtp`, `bios_li2021`,
+  `blueprint_chen2016` or `packaged_v1`).
 * **Reproduce.** From the package root, with the Atlas exports in a directory:
   `Rscript inst/scripts/build_measured_eqtms.R --atlas-dir <dir> --out tools/out`,
   then copy `tools/out/measured_eqtms_v2.csv.gz` to
@@ -158,7 +199,10 @@ Directly measured cis-eQTM pairs with a replicated sign, 106,188 rows
   <s032.xlsx> --gtp <MOESM1_ESM.txt> --adipose <s020.xlsx> --hm450
   <GPL13534 manifest csv.gz> --gene-table <gene_table.csv.gz> --ens
   <ens_grch37.csv.gz>` followed by
-  `Rscript tools/build_nov2026_sources_extdata.R`.
+  `Rscript tools/build_nov2026_sources_extdata.R`, and the BIOS and BLUEPRINT
+  sources with `Rscript tools/ingest_bios_blueprint_measured.R --bios
+  <bios_li2021_s2.csv.gz> --genes <ref_gene_grch37.tsv.gz>` followed by
+  `Rscript tools/build_bios_blueprint_extdata.R`.
 
 ## `reported_contexts.csv.gz` (1.1.0)
 
@@ -212,10 +256,13 @@ the 450K manifest (chromosome of each pair), and the HELIX full file (child
 blood status of the pairs seen in INTERVAL alone). 768,862 rows; report in
 `tools/reports/build_smr_layer_interval.md`.
 
-## The BLUEPRINT yardstick (1.1.0; not shipped)
+## The BLUEPRINT pair table (1.1.0)
 
-`tools/out/blueprint_eqtm_pooled.csv.gz`, used only by
-`tools/validate_rung_accuracy.R --blueprint`: BLUEPRINT monocyte, neutrophil
+`tools/out/blueprint_eqtm_pooled.csv.gz`, read by
+`tools/validate_rung_accuracy.R` (adult-blood fold), by
+`tools/build_celltype_eqtms.R` (`celltype_eqtms_blood`) and, from 28 Nov
+2026, by `tools/ingest_bios_blueprint_measured.R` (measured blood source
+`blueprint_chen2016`): BLUEPRINT monocyte, neutrophil
 and T-cell cis eQTMs (Chen et al. 2016), from the public phenotype matrices
 (`tools/blueprint_convert_matrices.py`, `tools/blueprint_eqtm_cis.py`) by the
 pooled union of two adjustments (`tools/build_blueprint_yardstick.py`; report

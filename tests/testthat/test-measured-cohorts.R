@@ -16,7 +16,43 @@ test_that("the measured table carries cohort provenance and no tumour class", {
   expect_true(any(M$n_cohorts >= 2L))
   expect_true(all(M$source %in% c("eqtm_atlas", "packaged_v1", "helix_dryad_2022", "wang2021_S2",
                                   "kreitmaier2026_msk", "liu2022_kidney", "delahaye2018_placenta",
-                                  "voisin2016_adipose", "kennedy2018_gtp")))
+                                  "voisin2016_adipose", "kennedy2018_gtp", "bios_li2021",
+                                  "blueprint_chen2016")))
+})
+
+test_that("BIOS whole blood is one donor group and BLUEPRINT's three cell types are one", {
+  co <- c("BLUEPRINT_monocytes", "BLUEPRINT_neutrophils", "BLUEPRINT_Tcells", "BIOS_2021_blood", "MESA_Tcells")
+  expect_equal(cpgdirection:::.cpgd_donor_group(co), c("BLUEPRINT", "BLUEPRINT", "BLUEPRINT", "BIOS_2021_blood", "MESA"))
+  skip_if(!cpgd_has_data("measured_eqtms"), "measured table unavailable")
+  M <- cpgd_measured_eqtms()
+  skip_if(!"bios_li2021" %in% M$source, "measured table predates the BIOS and BLUEPRINT sources")
+  has <- function(x) M[grepl(x, M$cohorts, fixed = TRUE), ]
+  B <- has("BIOS_2021_blood"); P <- has("BLUEPRINT_")
+  expect_true(all(B$tissue == "blood")); expect_true(all(P$tissue == "blood"))
+  expect_gt(nrow(B), 23500L)
+  expect_gt(nrow(P), 42000L)
+  expect_true(all(M$source[M$cohorts == "BIOS_2021_blood"] == "bios_li2021"))
+  expect_true(all(abs(B$tss_dist) <= 250000)); expect_true(all(abs(P$tss_dist) <= 250000))
+  expect_true(all(M$n_cohorts == lengths(strsplit(M$cohorts, "|", fixed = TRUE)) | M$cohorts == "packaged_v1"))
+  # the blood pairs that two or more donor groups agree on
+  bl <- M[M$tissue == "blood", ]
+  ngrp <- vapply(strsplit(bl$cohorts, "|", fixed = TRUE), function(x)
+    length(unique(cpgdirection:::.cpgd_donor_group(x))), integer(1))
+  expect_gt(sum(ngrp >= 2L & bl$cohort_agreement >= 0.99), 20000L)
+  # a pair held only by BLUEPRINT cell types, however many, is one study; with BIOS agreeing it is replicated
+  ok <- !grepl(";", M$target_gene) & M$cohort_agreement >= 0.99
+  only <- M[ok & M$cohorts == "BLUEPRINT_monocytes|BLUEPRINT_neutrophils|BLUEPRINT_Tcells", ][1, ]
+  both <- M[ok & M$cohorts == "BIOS_2021_blood|BLUEPRINT_monocytes", ][1, ]
+  expect_false(is.na(only$cpg_id)); expect_false(is.na(both$cpg_id))
+  p <- cpg_gene_pairs(c(only$cpg_id, both$cpg_id), genes = c(only$target_gene, both$target_gene),
+                      gene_mode = "pairwise", probe_qc = "flag", verbose = FALSE)
+  d <- as.data.frame(p)
+  r1 <- d[d$cpg_id == only$cpg_id & d$target_gene == only$target_gene, ]
+  r2 <- d[d$cpg_id == both$cpg_id & d$target_gene == both$target_gene, ]
+  expect_equal(r1$measured_n_cohorts, 3L)
+  expect_false(grepl("replicated", r1$best_rung))
+  expect_equal(r2$best_rung, "measured_blood_replicated")
+  expect_equal(r2$best_direction, both$direction)
 })
 
 test_that("kidney, placenta, adipose and GTP blood are single-cohort donor groups in their tissue", {

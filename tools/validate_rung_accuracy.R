@@ -10,9 +10,11 @@
 #   blood, adult  MESA monocytes + T cells (Wang et al. 2021 S2; n = 1,201 / 214).
 #                 Not in the catalogue training cohorts (HELIX, Framingham,
 #                 GTEx whole blood, EVA-PR white blood cells), not an SMR arm.
-#                 With --blueprint, the BLUEPRINT monocyte, neutrophil and
-#                 T-cell eQTMs (Chen et al. 2016; n = 197) are a second
-#                 adult-blood fold: a yardstick only, never a measured source.
+#                 The BLUEPRINT monocyte, neutrophil and T-cell eQTMs (Chen
+#                 et al. 2016; n = 197) are a second adult-blood fold. Since
+#                 28 Nov 2026 BLUEPRINT is also a measured source: like MESA,
+#                 it never scores its own fold (donor group "BLUEPRINT" is
+#                 excluded there).
 #   blood, child  HELIX Dryad cell-adjusted (Ruiz-Arenas et al. 2022; 6-11 y,
 #                 n = 823), restricted to pairs the blood catalogue does NOT
 #                 hold as DIRECT_eQTM, so no catalogue training label is reused.
@@ -32,7 +34,12 @@
 # independent of the sources it scores. Framingham and EVA-PR white blood
 # cells pass the size rule in blood but trained the blood catalogue, so they
 # are not folds; placenta, adipose and GTP whole blood are below 5,000 pairs:
-# they vote as measured sources and are not folds.
+# they vote as measured sources and are not folds. BIOS whole blood (Li et
+# al. 2021; 24,305 pairs within 250 kb) passes the size rule but is not a
+# fold: the BIOS cohorts contributed to eQTLGen (Vosa et al. 2021) and to
+# GoDMC (Min et al. 2021), the outcome and exposure data of the SMR arms, so
+# it is not independent of the SMR sources it would score. It votes as a
+# measured source in every blood fold.
 # Measured data are what the package ships (cpgd_measured_eqtms()): the Wang
 # 2021 liver rows are not shipped and are not used. Cohorts are counted by
 # donor group (.cpgd_donor_group(): EVA-PR's strata, MESA's two cell types and
@@ -71,8 +78,10 @@
 # Inputs: tools/out/measured_eqtms_add_helix.csv.gz, tools/out/measured_eqtms_add_wang2021.csv.gz,
 #   tools/out/measured_eqtms_add_kreitmaier2026.csv.gz (osteoarthritis cartilage and synovium, one donor group),
 #   tools/out/measured_eqtms_add_nov2026_sources.csv.gz (kidney, placenta, adipose, GTP whole blood),
-#   optionally --blueprint tools/out/blueprint_eqtm_pooled.csv.gz (tools/build_blueprint_yardstick.py: cell,
-#   cpg_id, target_gene, direction, tss_dist; one row per cell type and pair),
+#   tools/out/blueprint_eqtm_pooled.csv.gz (--blueprint; tools/build_blueprint_yardstick.py: cell, cpg_id,
+#   target_gene, direction, tss_dist; one row per cell type and pair),
+#   tools/out/measured_eqtms_add_bios_blueprint.csv.gz (--bios-blueprint; tools/ingest_bios_blueprint_measured.R:
+#   the BIOS and BLUEPRINT pairs the package ships),
 #   the Atlas long table written by inst/scripts/build_measured_eqtms.R, package data.
 # Writes tools/reports/validate_rung_accuracy.md and tools/out/rung_accuracy.csv.
 
@@ -88,13 +97,14 @@ add_helix  <- get_arg("--helix", "tools/out/measured_eqtms_add_helix.csv.gz")
 add_wang   <- get_arg("--wang", "tools/out/measured_eqtms_add_wang2021.csv.gz")
 add_oa     <- get_arg("--kreitmaier", "tools/out/measured_eqtms_add_kreitmaier2026.csv.gz")
 add_nov    <- get_arg("--nov-sources", "tools/out/measured_eqtms_add_nov2026_sources.csv.gz")
-add_bp     <- get_arg("--blueprint")   # BLUEPRINT eQTM pairs: an adult-blood yardstick fold only
+add_bp     <- get_arg("--blueprint", "tools/out/blueprint_eqtm_pooled.csv.gz")   # per cell type: fold and measured source
+add_bb     <- get_arg("--bios-blueprint", "tools/out/measured_eqtms_add_bios_blueprint.csv.gz")
 out_md     <- get_arg("--out-md", "tools/reports/validate_rung_accuracy.md")
 out_csv    <- get_arg("--out-csv", "tools/out/rung_accuracy.csv")
 out_r      <- get_arg("--write-r")   # e.g. R/rung_accuracy_table.R: the table the package ranks by
 stopifnot(file.exists("DESCRIPTION"), grepl("^Package: cpgdirection", readLines("DESCRIPTION", 1)),
           file.exists(atlas_long), file.exists(add_helix), file.exists(add_wang), file.exists(add_oa),
-          file.exists(add_nov), is.null(add_bp) || file.exists(add_bp))
+          file.exists(add_nov), file.exists(add_bp), file.exists(add_bb))
 suppressMessages(pkgload::load_all(".", quiet = TRUE))
 rd <- function(f) cpgdirection:::.cpgd_fread(f)
 gk <- function(x) gsub("_", "-", toupper(trimws(x)))
@@ -135,19 +145,33 @@ N <- rd(add_nov)
 N <- N[, .(cohort = cohorts, tissue, cpg_id, g = gk(target_gene), d = sign(as.numeric(direction)),
            tss_dist = as.numeric(tss_dist), grp = cpgdirection:::.cpgd_donor_group(cohorts))]
 stopifnot(all(N$grp == N$cohort))
-C <- unique(rbindlist(list(A, H, W, K, N, Mp), use.names = TRUE)[!is.na(d) & d != 0],
+# BIOS whole blood and BLUEPRINT purified cells (28 Nov 2026): the pairs the package ships
+BB <- rd(add_bb)
+stopifnot(all(BB$source %in% c("bios_li2021", "blueprint_chen2016")), all(BB$tissue == "blood"))
+BI <- BB[source == "bios_li2021",
+         .(cohort = cohorts, tissue, cpg_id, g = gk(target_gene), d = sign(as.numeric(direction)),
+           tss_dist = as.numeric(tss_dist), grp = cpgdirection:::.cpgd_donor_group(cohorts))]
+stopifnot(all(BI$cohort == "BIOS_2021_blood"), all(BI$grp == "BIOS_2021_blood"))
+# BLUEPRINT, one row per cell type and pair (tools/build_blueprint_yardstick.py). As a fold its yardstick sign
+# is the majority over the cell types that hold the pair, ties dropped (collapse()). As a measured source each
+# cell type is one cohort of the donor group "BLUEPRINT", on the pairs the package ships (the add file drops
+# the pairs its cell types tie on), exactly as tools/build_bios_blueprint_extdata.R counts the votes.
+bp_cell <- c(mono = "monocytes", neut = "neutrophils", tcel = "Tcells")
+BP <- rd(add_bp)
+stopifnot(all(BP$cell %in% names(bp_cell)))
+BP <- unique(BP[, .(cohort = paste0("BLUEPRINT_", bp_cell[cell]), tissue = "blood", cpg_id, g = gk(target_gene),
+                    d = sign(as.numeric(direction)), tss_dist = as.numeric(tss_dist))][
+  !is.na(d) & d != 0], by = c("cohort", "cpg_id", "g"))
+BP[, grp := cpgdirection:::.cpgd_donor_group(cohort)]
+stopifnot(all(BP$grp == "BLUEPRINT"))
+BP[, pk := paste(cpg_id, g)]
+bb_bp <- BB[source == "blueprint_chen2016", .(pk = paste(cpg_id, gk(target_gene)), dd = sign(as.numeric(direction)),
+                                              n_cohorts)]
+BPm <- BP[pk %chin% bb_bp$pk]
+chk <- merge(BPm[, .(s = sum(d), n = .N), by = pk], bb_bp, by = "pk", all.y = TRUE)
+stopifnot(!anyNA(chk$s), all(sign(chk$s) == chk$dd), all(chk$n == chk$n_cohorts))
+C <- unique(rbindlist(list(A, H, W, K, N, Mp, BI, BPm[, !"pk"]), use.names = TRUE)[!is.na(d) & d != 0],
             by = c("cohort", "cpg_id", "g"))
-# BLUEPRINT: never a measured source (grp "BLUEPRINT" is excluded from every fold's sources)
-BP <- NULL
-if (!is.null(add_bp)) {
-  # one row per cell type and pair (tools/build_blueprint_yardstick.py); the yardstick sign of a pair is the
-  # majority over the cell types that hold it, ties dropped (collapse())
-  BP <- rd(add_bp)
-  BP <- unique(BP[, .(cohort = paste0("BLUEPRINT_", cell), tissue = "blood", cpg_id, g = gk(target_gene),
-                      d = sign(as.numeric(direction)), tss_dist = as.numeric(tss_dist), grp = "BLUEPRINT")][
-    !is.na(d) & d != 0], by = c("cohort", "cpg_id", "g"))
-  BP[, pk := paste(cpg_id, g)]
-}
 C[, pk := paste(cpg_id, g)]
 cat(sprintf("measured cohort x pair rows: %s\n", format(nrow(C), big.mark = ",")))
 
@@ -182,7 +206,7 @@ folds <- list(
        exclude = c("Kreitmaier2026"), drop_direct = NULL, distance = TRUE),
   list(target = "solid_tissue", age = "any", name = "kidney", y = C[grp == "Liu2022_kidney"],
        exclude = c("Liu2022_kidney"), drop_direct = NULL, distance = TRUE))
-if (!is.null(BP)) folds <- append(folds, list(
+folds <- append(folds, list(
   list(target = "blood", age = "adult", name = "BLUEPRINT", y = BP,
        exclude = c("BLUEPRINT"), drop_direct = NULL, distance = TRUE)), after = 1L)
 for (f in folds) stopifnot(nrow(f$y) >= 5000L)
@@ -305,7 +329,7 @@ md <- c("# Every ladder source, scored in each target tissue against an independ
         sprintf("Run %s. Agreement with the yardstick's measured sign, Wilson 95%% CI. Sources are scored standalone, on every yardstick pair where they call (catalogue sources: formed from predicted calls only, as the ladders form them). `n_cpg`: distinct CpGs.",
                 format(Sys.time(), "%Y-%m-%d %H:%M")),
         "",
-        "Yardsticks: adult blood = MESA monocytes + T cells; child blood = HELIX Dryad pairs outside the blood catalogue's DIRECT set; nasal = EVA-PR nasal pairs outside the nasal catalogue's DIRECT set (the nasal catalogue is trained on EVA-PR: its rows are same-study); solid = FUSION, GTEx solid, the osteoarthritis joint tissues and kidney, each held out in turn, pooled, each pair once (with --blueprint, adult blood pools MESA and BLUEPRINT the same way). Measured cohorts are counted by donor group. SMR pairs are scored by accuracy band (rung not `reported`). Distance is not scored against HELIX or EVA-PR (its blood and nasal curves were fitted on them).",
+        "Yardsticks: adult blood = MESA monocytes + T cells and BLUEPRINT monocytes, neutrophils and T cells; child blood = HELIX Dryad pairs outside the blood catalogue's DIRECT set; nasal = EVA-PR nasal pairs outside the nasal catalogue's DIRECT set (the nasal catalogue is trained on EVA-PR: its rows are same-study); solid = FUSION, GTEx solid, the osteoarthritis joint tissues and kidney, each held out in turn, pooled, each pair once (adult blood pools MESA and BLUEPRINT the same way; each is also a measured source and never scores its own fold). BIOS whole blood votes as a measured source and is not a fold (its cohorts contributed to eQTLGen and GoDMC, the SMR data). Measured cohorts are counted by donor group. SMR pairs are scored by accuracy band (rung not `reported`). Distance is not scored against HELIX or EVA-PR (its blood and nasal curves were fitted on them).",
         "")
 for (tg in unique(pool$target)) for (ag in unique(pool$age[pool$target == tg])) {
   x <- pool[target == tg & age == ag]

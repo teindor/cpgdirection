@@ -1,16 +1,16 @@
 # Every ladder source, scored in each target tissue against an independent yardstick
 
-Run 2026-11-12 16:25. Agreement with the yardstick's measured sign, Wilson 95% CI. Sources are scored standalone, on every yardstick pair where they call (catalogue sources: formed from predicted calls only, as the ladders form them). `n_cpg`: distinct CpGs.
+Run 2026-11-28 14:33. Agreement with the yardstick's measured sign, Wilson 95% CI. Sources are scored standalone, on every yardstick pair where they call (catalogue sources: formed from predicted calls only, as the ladders form them). `n_cpg`: distinct CpGs.
 
-Yardsticks: adult blood = MESA monocytes + T cells; child blood = HELIX Dryad pairs outside the blood catalogue's DIRECT set; nasal = EVA-PR nasal pairs outside the nasal catalogue's DIRECT set (the nasal catalogue is trained on EVA-PR: its rows are same-study); solid = FUSION, GTEx solid, the osteoarthritis joint tissues and kidney, each held out in turn, pooled, each pair once (with --blueprint, adult blood pools MESA and BLUEPRINT the same way). Measured cohorts are counted by donor group. SMR pairs are scored by accuracy band (rung not `reported`). Distance is not scored against HELIX or EVA-PR (its blood and nasal curves were fitted on them).
+Yardsticks: adult blood = MESA monocytes + T cells and BLUEPRINT monocytes, neutrophils and T cells; child blood = HELIX Dryad pairs outside the blood catalogue's DIRECT set; nasal = EVA-PR nasal pairs outside the nasal catalogue's DIRECT set (the nasal catalogue is trained on EVA-PR: its rows are same-study); solid = FUSION, GTEx solid, the osteoarthritis joint tissues and kidney, each held out in turn, pooled, each pair once (adult blood pools MESA and BLUEPRINT the same way; each is also a measured source and never scores its own fold). BIOS whole blood votes as a measured source and is not a fold (its cohorts contributed to eQTLGen and GoDMC, the SMR data). Measured cohorts are counted by donor group. SMR pairs are scored by accuracy band (rung not `reported`). Distance is not scored against HELIX or EVA-PR (its blood and nasal curves were fitted on them).
 
 ## blood (adult): MESA + BLUEPRINT
 
 | rank | source | n | n_cpg | agree | 95% CI |
 |---|---|---|---|---|---|
-| 1 | measured_blood_replicated |  4,542 |  3,881 | 0.987 | [0.983, 0.990] |
+| 1 | measured_blood_replicated |  6,803 |  5,537 | 0.984 | [0.980, 0.986] |
 | 2 | smr_acc_95 | 11,549 |  9,206 | 0.961 | [0.958, 0.965] |
-| 3 | measured_blood_single |  9,587 |  7,671 | 0.954 | [0.950, 0.958] |
+| 3 | measured_blood_single | 10,425 |  8,313 | 0.950 | [0.946, 0.954] |
 | 4 | measured_solid_replicated |  1,641 |  1,464 | 0.937 | [0.924, 0.948] |
 | 5 | smr_acc_90 |  4,424 |  4,099 | 0.904 | [0.895, 0.912] |
 | 6 | measured_nasal_single |  1,800 |  1,558 | 0.887 | [0.872, 0.901] |
@@ -62,24 +62,24 @@ Yardsticks: adult blood = MESA monocytes + T cells; child blood = HELIX Dryad pa
 
 | rank | source | n | n_cpg | agree | 95% CI |
 |---|---|---|---|---|---|
-| 1 | catalogue_consensus_A |   4 |   4 | 1.000 | [0.510, 1.000] |
-| 2 | catalogue_single_nasal_B |   1 |   1 | 1.000 | [0.207, 1.000] |
-| 3 | catalogue_model_nasal_B |   1 |   1 | 1.000 | [0.207, 1.000] |
-| 4 | measured_blood_replicated | 323 | 288 | 0.988 | [0.969, 0.995] |
-| 5 | measured_solid_replicated | 124 | 120 | 0.960 | [0.909, 0.983] |
-| 6 | measured_blood_single | 631 | 547 | 0.954 | [0.935, 0.968] |
-| 7 | smr_acc_90 | 567 | 533 | 0.928 | [0.903, 0.946] |
-| 8 | smr_acc_95 | 917 | 825 | 0.926 | [0.907, 0.941] |
-| 9 | measured_nasal_single | 240 | 212 | 0.904 | [0.860, 0.935] |
-| 10 | smr_acc_80 | 438 | 405 | 0.893 | [0.860, 0.918] |
-| 11 | onco_consensus | 286 | 255 | 0.839 | [0.792, 0.877] |
-| 12 | measured_solid_single | 417 | 369 | 0.832 | [0.793, 0.865] |
-| 13 | smr_acc_55 |  26 |  26 | 0.808 | [0.621, 0.915] |
-| 14 | smr_acc_65 | 288 | 263 | 0.764 | [0.712, 0.809] |
-| 15 | catalogue_model_nasal_A | 180 | 174 | 0.550 | [0.477, 0.621] |
-| 16 | catalogue_single_nasal_A | 175 | 169 | 0.543 | [0.469, 0.615] |
-| 17 | catalogue_model_solid_A |  81 |  79 | 0.444 | [0.341, 0.553] |
-| 18 | catalogue_single_solid_A |  76 |  74 | 0.408 | [0.304, 0.520] |
+| 1 | catalogue_consensus_A |     4 |     4 | 1.000 | [0.510, 1.000] |
+| 2 | catalogue_single_nasal_B |     1 |     1 | 1.000 | [0.207, 1.000] |
+| 3 | catalogue_model_nasal_B |     1 |     1 | 1.000 | [0.207, 1.000] |
+| 4 | measured_blood_replicated |   827 |   636 | 0.987 | [0.976, 0.993] |
+| 5 | measured_solid_replicated |   124 |   120 | 0.960 | [0.909, 0.983] |
+| 6 | measured_blood_single | 1,222 | 1,018 | 0.932 | [0.917, 0.945] |
+| 7 | smr_acc_90 |   567 |   533 | 0.928 | [0.903, 0.946] |
+| 8 | smr_acc_95 |   917 |   825 | 0.926 | [0.907, 0.941] |
+| 9 | measured_nasal_single |   240 |   212 | 0.904 | [0.860, 0.935] |
+| 10 | smr_acc_80 |   438 |   405 | 0.893 | [0.860, 0.918] |
+| 11 | onco_consensus |   286 |   255 | 0.839 | [0.792, 0.877] |
+| 12 | measured_solid_single |   417 |   369 | 0.832 | [0.793, 0.865] |
+| 13 | smr_acc_55 |    26 |    26 | 0.808 | [0.621, 0.915] |
+| 14 | smr_acc_65 |   288 |   263 | 0.764 | [0.712, 0.809] |
+| 15 | catalogue_model_nasal_A |   180 |   174 | 0.550 | [0.477, 0.621] |
+| 16 | catalogue_single_nasal_A |   175 |   169 | 0.543 | [0.469, 0.615] |
+| 17 | catalogue_model_solid_A |    81 |    79 | 0.444 | [0.341, 0.553] |
+| 18 | catalogue_single_solid_A |    76 |    74 | 0.408 | [0.304, 0.520] |
 
 ## nasal_epithelium (any): EVA-PR nasal (non-catalogue pairs)
 
@@ -87,10 +87,10 @@ Yardsticks: adult blood = MESA monocytes + T cells; child blood = HELIX Dryad pa
 |---|---|---|---|---|---|
 | 1 | catalogue_single_nasal_A |   7 |   7 | 1.000 | [0.646, 1.000] |
 | 2 | measured_solid_replicated |  59 |  52 | 0.983 | [0.910, 0.997] |
-| 3 | measured_blood_replicated |  99 |  90 | 0.970 | [0.915, 0.990] |
-| 4 | onco_consensus | 278 | 214 | 0.960 | [0.931, 0.978] |
+| 3 | onco_consensus | 278 | 214 | 0.960 | [0.931, 0.978] |
+| 4 | measured_blood_replicated | 243 | 204 | 0.951 | [0.916, 0.972] |
 | 5 | measured_solid_single | 205 | 159 | 0.898 | [0.848, 0.932] |
-| 6 | measured_blood_single | 245 | 215 | 0.857 | [0.808, 0.895] |
+| 6 | measured_blood_single | 339 | 286 | 0.832 | [0.788, 0.868] |
 | 7 | smr_acc_95 | 131 | 115 | 0.779 | [0.700, 0.841] |
 | 8 | catalogue_model_nasal_A |   9 |   9 | 0.778 | [0.453, 0.937] |
 | 9 | smr_acc_80 | 130 | 124 | 0.615 | [0.530, 0.695] |
@@ -108,19 +108,19 @@ Yardsticks: adult blood = MESA monocytes + T cells; child blood = HELIX Dryad pa
 | rank | source | n | n_cpg | agree | 95% CI |
 |---|---|---|---|---|---|
 | 1 | measured_solid_replicated |  1,755 |  1,579 | 0.941 | [0.929, 0.951] |
-| 2 | measured_blood_replicated |  2,208 |  1,964 | 0.928 | [0.916, 0.938] |
+| 2 | measured_blood_replicated |  4,377 |  3,612 | 0.907 | [0.898, 0.915] |
 | 3 | onco_consensus |  4,762 |  4,586 | 0.895 | [0.886, 0.903] |
 | 4 | measured_nasal_single |  1,648 |  1,436 | 0.888 | [0.872, 0.903] |
 | 5 | measured_solid_single |  5,974 |  5,389 | 0.880 | [0.872, 0.888] |
 | 6 | catalogue_consensus_B |    241 |    241 | 0.851 | [0.800, 0.890] |
 | 7 | smr_acc_95 |  5,707 |  4,920 | 0.850 | [0.841, 0.859] |
-| 8 | measured_blood_single |  4,287 |  3,660 | 0.838 | [0.827, 0.849] |
-| 9 | catalogue_model_blood_B |    104 |    104 | 0.827 | [0.743, 0.888] |
-| 10 | catalogue_model_nasal_B |    558 |    557 | 0.815 | [0.781, 0.845] |
-| 11 | distance_only_b1 |  6,105 |  5,915 | 0.811 | [0.801, 0.821] |
-| 12 | distance_curve_blood_b1 |  6,105 |  5,915 | 0.811 | [0.801, 0.821] |
-| 13 | distance_curve_nasal_b1 |  6,105 |  5,915 | 0.811 | [0.801, 0.821] |
-| 14 | distance_curve_solid_b1 |  6,105 |  5,915 | 0.811 | [0.801, 0.821] |
+| 8 | catalogue_model_blood_B |    104 |    104 | 0.827 | [0.743, 0.888] |
+| 9 | catalogue_model_nasal_B |    558 |    557 | 0.815 | [0.781, 0.845] |
+| 10 | distance_only_b1 |  6,105 |  5,915 | 0.811 | [0.801, 0.821] |
+| 11 | distance_curve_blood_b1 |  6,105 |  5,915 | 0.811 | [0.801, 0.821] |
+| 12 | distance_curve_nasal_b1 |  6,105 |  5,915 | 0.811 | [0.801, 0.821] |
+| 13 | distance_curve_solid_b1 |  6,105 |  5,915 | 0.811 | [0.801, 0.821] |
+| 14 | measured_blood_single |  4,737 |  4,111 | 0.809 | [0.797, 0.819] |
 | 15 | catalogue_single_blood_B |     66 |     66 | 0.803 | [0.692, 0.881] |
 | 16 | catalogue_single_nasal_B |    328 |    327 | 0.790 | [0.742, 0.830] |
 | 17 | catalogue_consensus_A |  3,919 |  3,795 | 0.766 | [0.753, 0.779] |
@@ -158,9 +158,9 @@ Yardsticks: adult blood = MESA monocytes + T cells; child blood = HELIX Dryad pa
 
 | target | age | yardstick | source | n | agree | 95% CI |
 |---|---|---|---|---|---|---|
-| blood | adult | BLUEPRINT | measured_blood_replicated |  4,418 | 0.990 | [0.986, 0.992] |
+| blood | adult | BLUEPRINT | measured_blood_replicated |  6,571 | 0.990 | [0.987, 0.992] |
 | blood | adult | BLUEPRINT | smr_acc_95 | 10,740 | 0.969 | [0.966, 0.972] |
-| blood | adult | BLUEPRINT | measured_blood_single |  8,679 | 0.960 | [0.955, 0.964] |
+| blood | adult | BLUEPRINT | measured_blood_single |  9,631 | 0.954 | [0.950, 0.958] |
 | blood | adult | BLUEPRINT | measured_solid_replicated |  1,560 | 0.946 | [0.934, 0.956] |
 | blood | adult | BLUEPRINT | smr_acc_90 |  3,829 | 0.913 | [0.903, 0.921] |
 | blood | adult | BLUEPRINT | measured_nasal_single |  1,631 | 0.900 | [0.885, 0.914] |
@@ -206,10 +206,10 @@ Yardsticks: adult blood = MESA monocytes + T cells; child blood = HELIX Dryad pa
 | blood | adult | BLUEPRINT | distance_curve_solid_b6 | 18,039 | 0.434 | [0.427, 0.441] |
 | blood | adult | MESA | catalogue_model_blood_B |     10 | 1.000 | [0.722, 1.000] |
 | blood | adult | MESA | catalogue_single_blood_B |      4 | 1.000 | [0.510, 1.000] |
-| blood | adult | MESA | measured_blood_replicated |    544 | 0.972 | [0.955, 0.983] |
+| blood | adult | MESA | measured_blood_replicated |  1,138 | 0.960 | [0.947, 0.970] |
 | blood | adult | MESA | smr_acc_95 |  1,523 | 0.913 | [0.898, 0.926] |
 | blood | adult | MESA | measured_solid_replicated |    239 | 0.904 | [0.860, 0.935] |
-| blood | adult | MESA | measured_blood_single |    909 | 0.899 | [0.877, 0.917] |
+| blood | adult | MESA | measured_blood_single |  1,293 | 0.882 | [0.864, 0.899] |
 | blood | adult | MESA | smr_acc_90 |    748 | 0.870 | [0.844, 0.893] |
 | blood | adult | MESA | onco_consensus |    766 | 0.850 | [0.823, 0.873] |
 | blood | adult | MESA | measured_nasal_single |    326 | 0.847 | [0.803, 0.882] |
@@ -256,9 +256,9 @@ Yardsticks: adult blood = MESA monocytes + T cells; child blood = HELIX Dryad pa
 | blood | child | HELIX (non-catalogue pairs) | catalogue_consensus_A |      4 | 1.000 | [0.510, 1.000] |
 | blood | child | HELIX (non-catalogue pairs) | catalogue_single_nasal_B |      1 | 1.000 | [0.207, 1.000] |
 | blood | child | HELIX (non-catalogue pairs) | catalogue_model_nasal_B |      1 | 1.000 | [0.207, 1.000] |
-| blood | child | HELIX (non-catalogue pairs) | measured_blood_replicated |    323 | 0.988 | [0.969, 0.995] |
+| blood | child | HELIX (non-catalogue pairs) | measured_blood_replicated |    827 | 0.987 | [0.976, 0.993] |
 | blood | child | HELIX (non-catalogue pairs) | measured_solid_replicated |    124 | 0.960 | [0.909, 0.983] |
-| blood | child | HELIX (non-catalogue pairs) | measured_blood_single |    631 | 0.954 | [0.935, 0.968] |
+| blood | child | HELIX (non-catalogue pairs) | measured_blood_single |  1,222 | 0.932 | [0.917, 0.945] |
 | blood | child | HELIX (non-catalogue pairs) | smr_acc_90 |    567 | 0.928 | [0.903, 0.946] |
 | blood | child | HELIX (non-catalogue pairs) | smr_acc_95 |    917 | 0.926 | [0.907, 0.941] |
 | blood | child | HELIX (non-catalogue pairs) | measured_nasal_single |    240 | 0.904 | [0.860, 0.935] |
@@ -273,10 +273,10 @@ Yardsticks: adult blood = MESA monocytes + T cells; child blood = HELIX Dryad pa
 | blood | child | HELIX (non-catalogue pairs) | catalogue_single_solid_A |     76 | 0.408 | [0.304, 0.520] |
 | nasal_epithelium | any | EVA-PR nasal (non-catalogue pairs) | catalogue_single_nasal_A |      7 | 1.000 | [0.646, 1.000] |
 | nasal_epithelium | any | EVA-PR nasal (non-catalogue pairs) | measured_solid_replicated |     59 | 0.983 | [0.910, 0.997] |
-| nasal_epithelium | any | EVA-PR nasal (non-catalogue pairs) | measured_blood_replicated |     99 | 0.970 | [0.915, 0.990] |
 | nasal_epithelium | any | EVA-PR nasal (non-catalogue pairs) | onco_consensus |    278 | 0.960 | [0.931, 0.978] |
+| nasal_epithelium | any | EVA-PR nasal (non-catalogue pairs) | measured_blood_replicated |    243 | 0.951 | [0.916, 0.972] |
 | nasal_epithelium | any | EVA-PR nasal (non-catalogue pairs) | measured_solid_single |    205 | 0.898 | [0.848, 0.932] |
-| nasal_epithelium | any | EVA-PR nasal (non-catalogue pairs) | measured_blood_single |    245 | 0.857 | [0.808, 0.895] |
+| nasal_epithelium | any | EVA-PR nasal (non-catalogue pairs) | measured_blood_single |    339 | 0.832 | [0.788, 0.868] |
 | nasal_epithelium | any | EVA-PR nasal (non-catalogue pairs) | smr_acc_95 |    131 | 0.779 | [0.700, 0.841] |
 | nasal_epithelium | any | EVA-PR nasal (non-catalogue pairs) | catalogue_model_nasal_A |      9 | 0.778 | [0.453, 0.937] |
 | nasal_epithelium | any | EVA-PR nasal (non-catalogue pairs) | smr_acc_80 |    130 | 0.615 | [0.530, 0.695] |
@@ -289,17 +289,17 @@ Yardsticks: adult blood = MESA monocytes + T cells; child blood = HELIX Dryad pa
 | nasal_epithelium | any | EVA-PR nasal (non-catalogue pairs) | smr_acc_55 |      9 | 0.333 | [0.121, 0.646] |
 | nasal_epithelium | any | EVA-PR nasal (non-catalogue pairs) | catalogue_consensus_A |      3 | 0.000 | [0.000, 0.561] |
 | solid_tissue | any | FUSION | measured_solid_replicated |  1,338 | 0.969 | [0.959, 0.977] |
-| solid_tissue | any | FUSION | measured_blood_replicated |    986 | 0.936 | [0.919, 0.950] |
 | solid_tissue | any | FUSION | catalogue_single_blood_B |     23 | 0.913 | [0.732, 0.976] |
+| solid_tissue | any | FUSION | measured_blood_replicated |  1,800 | 0.907 | [0.893, 0.920] |
 | solid_tissue | any | FUSION | catalogue_model_blood_B |     35 | 0.886 | [0.740, 0.955] |
 | solid_tissue | any | FUSION | measured_nasal_single |    707 | 0.885 | [0.860, 0.907] |
 | solid_tissue | any | FUSION | measured_solid_single |  3,537 | 0.873 | [0.862, 0.884] |
 | solid_tissue | any | FUSION | onco_consensus |  1,629 | 0.870 | [0.853, 0.885] |
 | solid_tissue | any | FUSION | smr_acc_95 |  2,249 | 0.855 | [0.839, 0.869] |
-| solid_tissue | any | FUSION | measured_blood_single |  1,697 | 0.835 | [0.817, 0.852] |
 | solid_tissue | any | FUSION | catalogue_model_nasal_B |    251 | 0.829 | [0.777, 0.870] |
 | solid_tissue | any | FUSION | catalogue_single_nasal_B |    152 | 0.822 | [0.754, 0.875] |
 | solid_tissue | any | FUSION | catalogue_consensus_B |    100 | 0.820 | [0.733, 0.883] |
+| solid_tissue | any | FUSION | measured_blood_single |  1,815 | 0.806 | [0.787, 0.824] |
 | solid_tissue | any | FUSION | distance_only_b1 |  2,043 | 0.792 | [0.774, 0.809] |
 | solid_tissue | any | FUSION | distance_curve_blood_b1 |  2,043 | 0.792 | [0.774, 0.809] |
 | solid_tissue | any | FUSION | distance_curve_nasal_b1 |  2,043 | 0.792 | [0.774, 0.809] |
@@ -334,11 +334,11 @@ Yardsticks: adult blood = MESA monocytes + T cells; child blood = HELIX Dryad pa
 | solid_tissue | any | FUSION | distance_curve_nasal_b6 | 10,549 | 0.539 | [0.530, 0.549] |
 | solid_tissue | any | FUSION | smr_acc_55 |    239 | 0.452 | [0.390, 0.515] |
 | solid_tissue | any | FUSION | distance_curve_solid_b6 | 10,549 | 0.398 | [0.389, 0.408] |
-| solid_tissue | any | GTEx solid | measured_blood_replicated |    872 | 0.985 | [0.975, 0.991] |
 | solid_tissue | any | GTEx solid | measured_solid_replicated |  1,214 | 0.984 | [0.976, 0.990] |
+| solid_tissue | any | GTEx solid | measured_blood_replicated |  1,393 | 0.969 | [0.959, 0.977] |
 | solid_tissue | any | GTEx solid | measured_nasal_single |    481 | 0.958 | [0.937, 0.973] |
 | solid_tissue | any | GTEx solid | smr_acc_95 |  1,144 | 0.957 | [0.944, 0.967] |
-| solid_tissue | any | GTEx solid | measured_blood_single |  1,229 | 0.934 | [0.919, 0.947] |
+| solid_tissue | any | GTEx solid | measured_blood_single |  1,248 | 0.917 | [0.900, 0.931] |
 | solid_tissue | any | GTEx solid | catalogue_consensus_B |     24 | 0.917 | [0.742, 0.977] |
 | solid_tissue | any | GTEx solid | measured_solid_single |  1,718 | 0.907 | [0.892, 0.920] |
 | solid_tissue | any | GTEx solid | onco_consensus |    551 | 0.900 | [0.872, 0.923] |
@@ -382,8 +382,8 @@ Yardsticks: adult blood = MESA monocytes + T cells; child blood = HELIX Dryad pa
 | solid_tissue | any | GTEx solid | distance_curve_solid_b4 |    819 | 0.469 | [0.435, 0.503] |
 | solid_tissue | any | kidney | measured_solid_replicated |  1,368 | 0.978 | [0.969, 0.985] |
 | solid_tissue | any | kidney | measured_nasal_single |    885 | 0.938 | [0.920, 0.952] |
-| solid_tissue | any | kidney | measured_blood_replicated |  1,058 | 0.937 | [0.920, 0.950] |
 | solid_tissue | any | kidney | onco_consensus |  2,479 | 0.929 | [0.918, 0.938] |
+| solid_tissue | any | kidney | measured_blood_replicated |  1,917 | 0.923 | [0.910, 0.934] |
 | solid_tissue | any | kidney | catalogue_consensus_B |    103 | 0.893 | [0.819, 0.939] |
 | solid_tissue | any | kidney | measured_solid_single |  3,413 | 0.880 | [0.869, 0.891] |
 | solid_tissue | any | kidney | distance_only_b1 |  2,939 | 0.860 | [0.847, 0.873] |
@@ -392,7 +392,6 @@ Yardsticks: adult blood = MESA monocytes + T cells; child blood = HELIX Dryad pa
 | solid_tissue | any | kidney | distance_curve_solid_b1 |  2,939 | 0.860 | [0.847, 0.873] |
 | solid_tissue | any | kidney | catalogue_model_nasal_B |    243 | 0.856 | [0.806, 0.895] |
 | solid_tissue | any | kidney | smr_acc_95 |  2,408 | 0.855 | [0.840, 0.868] |
-| solid_tissue | any | kidney | measured_blood_single |  1,593 | 0.853 | [0.835, 0.870] |
 | solid_tissue | any | kidney | catalogue_single_nasal_B |    146 | 0.836 | [0.767, 0.887] |
 | solid_tissue | any | kidney | distance_only_b2 |  2,483 | 0.822 | [0.806, 0.836] |
 | solid_tissue | any | kidney | distance_curve_blood_b2 |  2,483 | 0.822 | [0.806, 0.836] |
@@ -400,6 +399,7 @@ Yardsticks: adult blood = MESA monocytes + T cells; child blood = HELIX Dryad pa
 | solid_tissue | any | kidney | distance_curve_solid_b2 |  2,483 | 0.822 | [0.806, 0.836] |
 | solid_tissue | any | kidney | catalogue_consensus_A |  1,906 | 0.817 | [0.799, 0.834] |
 | solid_tissue | any | kidney | catalogue_model_blood_B |     51 | 0.804 | [0.675, 0.890] |
+| solid_tissue | any | kidney | measured_blood_single |  1,732 | 0.804 | [0.784, 0.822] |
 | solid_tissue | any | kidney | distance_only_b3 |  2,825 | 0.770 | [0.754, 0.785] |
 | solid_tissue | any | kidney | distance_curve_blood_b3 |  2,825 | 0.770 | [0.754, 0.785] |
 | solid_tissue | any | kidney | distance_curve_nasal_b3 |  2,825 | 0.770 | [0.754, 0.785] |
@@ -427,7 +427,7 @@ Yardsticks: adult blood = MESA monocytes + T cells; child blood = HELIX Dryad pa
 | solid_tissue | any | kidney | distance_curve_solid_b6 | 11,733 | 0.442 | [0.433, 0.451] |
 | solid_tissue | any | kidney | smr_acc_55 |    288 | 0.434 | [0.378, 0.492] |
 | solid_tissue | any | osteoarthritis joint tissues | measured_solid_replicated |  1,352 | 0.990 | [0.983, 0.994] |
-| solid_tissue | any | osteoarthritis joint tissues | measured_blood_replicated |    845 | 0.940 | [0.922, 0.954] |
+| solid_tissue | any | osteoarthritis joint tissues | measured_blood_replicated |  1,512 | 0.919 | [0.904, 0.932] |
 | solid_tissue | any | osteoarthritis joint tissues | measured_nasal_single |    590 | 0.898 | [0.871, 0.920] |
 | solid_tissue | any | osteoarthritis joint tissues | onco_consensus |  1,304 | 0.891 | [0.873, 0.907] |
 | solid_tissue | any | osteoarthritis joint tissues | catalogue_single_blood_B |      9 | 0.889 | [0.565, 0.980] |
@@ -435,7 +435,7 @@ Yardsticks: adult blood = MESA monocytes + T cells; child blood = HELIX Dryad pa
 | solid_tissue | any | osteoarthritis joint tissues | catalogue_model_blood_B |     17 | 0.882 | [0.657, 0.967] |
 | solid_tissue | any | osteoarthritis joint tissues | measured_solid_single |  2,991 | 0.875 | [0.862, 0.886] |
 | solid_tissue | any | osteoarthritis joint tissues | catalogue_consensus_B |     66 | 0.864 | [0.761, 0.927] |
-| solid_tissue | any | osteoarthritis joint tissues | measured_blood_single |  1,331 | 0.846 | [0.826, 0.864] |
+| solid_tissue | any | osteoarthritis joint tissues | measured_blood_single |  1,333 | 0.811 | [0.789, 0.831] |
 | solid_tissue | any | osteoarthritis joint tissues | distance_only_b1 |  1,500 | 0.795 | [0.773, 0.814] |
 | solid_tissue | any | osteoarthritis joint tissues | distance_curve_blood_b1 |  1,500 | 0.795 | [0.773, 0.814] |
 | solid_tissue | any | osteoarthritis joint tissues | distance_curve_nasal_b1 |  1,500 | 0.795 | [0.773, 0.814] |

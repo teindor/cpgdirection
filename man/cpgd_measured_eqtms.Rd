@@ -14,7 +14,8 @@ A \code{data.table} with \code{cpg_id}, \code{target_gene},
   (\code{eqtm_atlas}, \code{helix_dryad_2022}, \code{wang2021_S2},
   \code{kreitmaier2026_msk}, \code{liu2022_kidney},
   \code{delahaye2018_placenta}, \code{voisin2016_adipose},
-  \code{kennedy2018_gtp} or \code{packaged_v1}).
+  \code{kennedy2018_gtp}, \code{bios_li2021},
+  \code{blueprint_chen2016} or \code{packaged_v1}).
 }
 \description{
 The CpG-gene pairs that were directly measured in at least one eQTM
@@ -127,6 +128,48 @@ position table does not hold are placed by the Illumina 450K manifest
 \code{cohorts} says where a sign was measured. Retina, liver, pancreatic
 islets and fibroblasts were appraised with the same test, fell below the
 bar (0.73 to 0.82), and are not part of this table.
+}
+
+\section{Blood sources added in 1.1.0 (BIOS whole blood, BLUEPRINT purified cells)}{
+
+Two adult-blood eQTM sets, each admitted because its signs agree with the
+blood pairs already measured at 0.85 or better
+(\code{tools/ingest_bios_blueprint_measured.R},
+\code{tools/build_bios_blueprint_extdata.R}, report in
+\code{tools/reports/build_bios_blueprint_extdata.md}):
+\itemize{
+  \item \strong{BIOS whole blood} (Li et al. 2021, bioRxiv,
+    doi:10.1101/2021.12.17.473125, Supplementary Table 2; six Dutch
+    cohorts, n = 2,905, 450K, RNA-seq, FDR below 0.05): the 24,305 pairs
+    within 250 kb of the gene's start (of 38,997 in the table), cohort
+    \code{BIOS_2021_blood}, source \code{bios_li2021}; 0.961 against the
+    blood pairs already measured (n = 7,083, Wilson 0.957-0.966). One
+    meta-analysis, so one cohort and one donor group.
+  \item \strong{BLUEPRINT purified cells} (Chen et al. 2016, Cell,
+    doi:10.1016/j.cell.2016.10.026; monocytes, neutrophils and naive CD4
+    T cells of 192, 193 and 127 donors, 450K, RNA-seq): the cis eQTMs of
+    \code{tools/build_blueprint_yardstick.py}, 42,819 pairs, cohorts
+    \code{BLUEPRINT_monocytes}, \code{BLUEPRINT_neutrophils} and
+    \code{BLUEPRINT_Tcells}, source \code{blueprint_chen2016}; 0.969
+    (n = 13,097, Wilson 0.966-0.972). The three cell types come from the
+    same donors: they vote as three cohorts but are one donor group and
+    never count as a replication of each other; 267 pairs on which the
+    cell types tie are left out. The same pairs, by cell type, are what
+    \code{cpg_gene_pairs(celltype = TRUE)} reports.
+}
+On the 7,316 pairs both hold, the two agree at 0.970. Blood grows from
+46,790 to 90,023 pairs; 545 blood pairs are dropped as cohort ties and 77
+existing blood pairs change sign. Pairs seen in two or more donor groups
+with every cohort agreeing rise from 7,159 to 20,503. BLUEPRINT remains a
+held-out adult-blood yardstick of the ladder validation, as MESA is: its
+own rows never score it. BIOS is not a yardstick, because its cohorts
+contributed to eQTLGen and GoDMC, the data behind the SMR layer. With
+the larger blood class the validated figures of measured blood signs are
+0.984 (two or more donor groups; was 0.987) and 0.950 (one; was 0.954)
+in adult blood, and the blood ladder keeps its order; in solid tissue a
+blood sign from one donor group now ranks below the nearest distance
+band and the tier B catalogue consensus
+(\code{\link{cpgd_accuracy_values}}).
 
 These matter for a specific reason. Nearest-gene annotation is wrong often
 enough to be a problem: a substantial share of measured pairs involve a
