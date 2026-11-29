@@ -37,10 +37,19 @@
     tissue a blood sign from one donor group moves from rank 7 to rank 9,
     below the distance band within 0.5 kb and the tier B catalogue
     consensus.
-  - **Not rebuilt here.** The coupling table and the contrast accuracy
-    table (`coupling = TRUE`, `accuracy = "contrast"`) were built on the
-    earlier pair set; a pair the new sources add has no row there until
-    they are rebuilt. The SMR layer and its per-pair accuracies are
+  - **Coupling and contrast tables rebuilt on this ladder (28 Nov 2026).**
+    Both cover its 1,386,312 usable blood pairs (was 1,366,781).
+    `coupling_scores_blood`: the same model, refit with BIOS and BLUEPRINT
+    in the feature "measured in another blood cohort" (HELIX, genes held
+    out: AUC 0.896, was 0.877; pairs at 0.10 or more 115,633, was 94,355).
+    `contrast_accuracy_blood`: `tools/build_contrast_accuracy.R` on the new
+    ladder and scores; held-out calibration as before (top band predicted
+    0.683, observed 0.640 net; report in
+    `tools/reports/build_contrast_accuracy.md`). In the lupus benchmark the
+    arms built on the new scores flag no null Hallmark set (two of four did
+    before); between purified cell types they bring no gain. Both stay
+    opt-in. BLUEPRINT is now a feature of the coupling score and no longer
+    an external check of it. The SMR layer and its per-pair accuracies are
     unchanged.
   - **Before any public release.** The Li et al. 2021 preprint is licensed
     CC BY-NC-ND 4.0; the rows derived from its Supplementary Table 2 need
