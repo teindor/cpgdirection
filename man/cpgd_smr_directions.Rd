@@ -226,7 +226,9 @@ would act on the gene if it acts on it, not that it does. In child blood
 detectable coupling: of the 241,044 pairs HELIX tested, the share with
 nominal p < 0.05 is 0.40 (replicated), 0.40 (high), 0.20 (moderate), 0.28
 (weak) and 0.21 (reported), against 0.05 under the null; 60\% of
-replicated and 80\% of moderate pairs are not detected. Sign agreement
+replicated and 80\% of moderate pairs are not detected. On the layer as
+shipped, with INTERVAL (308,440 pairs tested), the shares are 0.41, 0.33,
+0.17, 0.22 and 0.20. Sign agreement
 among the nominal hits, corrected for the null hits they contain,
 reproduces the significant-pair figures below, so the two analyses agree
 (helix_full_calibration_ruling.md, 4 Nov 2026). \code{smr_moderate} is

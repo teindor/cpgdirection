@@ -15,25 +15,32 @@
 #' @section The ladder is ranked by accuracy, per tissue:
 #' The order is not fixed. \code{tools/validate_rung_accuracy.R} scores every
 #' source in each tissue against a measured yardstick independent of it (adult
-#' blood: MESA monocytes and T cells; nasal epithelium: EVA-PR; solid tissue:
+#' blood: MESA monocytes and T cells; nasal epithelium: the CAAPA and URECA
+#' cohorts, each held out in turn, and the EVA-PR pairs outside the nasal
+#' catalogue's training set; solid tissue:
 #' FUSION and GTEx, each held out in turn), and the sources are ranked there by
 #' the lower bound of the 95\% interval of that agreement
 #' (\code{\link{cpgd_accuracy_values}}) -- the number a call returns by
 #' default, so the answering source always carries the highest weight
 #' available and a small sample cannot outrank a large one on a noisy point.
 #' Nothing else enters the order: no tier, stratum or parent placement. The
-#' tissue is \code{target_tissue}, else blood. A source whose point estimate
-#' there is below 0.5, or that no yardstick scores at all, never answers in
-#' that tissue. A catalogue
+#' tissue is \code{target_tissue}, else blood. The order and the number are
+#' those of the ladder as it answers: each source is scored on the held-out
+#' pairs no higher source answered, and one whose lower bound there does not
+#' exceed 0.5, or that no yardstick scores at all, never answers in that
+#' tissue. A catalogue
 #' consensus is between predicted calls on the same gene (a DIRECT_eQTM row is
 #' a measured sign and answers through the measured rung of its tissue);
 #' models naming different genes are single calls about their own genes.
 #' Where predicted calls on the same gene disagree, no source ranked at or
 #' below the distance curves settles it (\code{tissue_conflict}). Age never
-#' changes the order. In adult blood replicated SMR S1 ranks above a single
-#' measured blood study, SMR moderate just above the catalogue consensus, and
-#' single calls of the nasal and solid-tissue models fall below the distance
-#' curves.
+#' changes the order. In adult blood a pair measured in two blood cohorts
+#' answers first and the top SMR band next, ahead of a single measured blood
+#' study; single calls of the nasal and solid-tissue models, and the distance
+#' band from 10 to 50 kb, answer nothing there (December 2026 tables). A pair
+#' held only by a source outside the tissue's ladder is not called, and the
+#' \code{note} names that source (\code{abstain_reason} in
+#' \code{\link{cpg_gene_pairs}}).
 #' \code{best_rung} names the source that answered.
 #'
 #' Passing a specific \code{tissue} instead returns the single-tissue result,
@@ -805,6 +812,7 @@ cpg_expression_direction <- function(cpgs,
   conflict <- CC$conflict
   lad  <- .cpgd_apply_ladder(cand, .cpgd_rung_order(rank_tissue), conflict, nrow(out))
   best <- lad$best; rkey <- lad$key
+  held <- .cpgd_held_not_admitted(cand, .cpgd_rung_order(rank_tissue), nrow(out))
   # Distance states where nothing answered: unanimous but sitting on 0.50 is
   # genuinely nothing; curves pointing opposite ways is a disagreement to
   # report, not average away (per-tissue signs in dist_dir_*).
@@ -952,6 +960,14 @@ cpg_expression_direction <- function(cpgs,
       "note" := "tissues disagreed; resolved by the target tissue you declared - worth that tissue's accuracy, not the consensus figure"]
   out[get("best_evidence") == "distance_tissue_conflict", "note" :=
         "distance curves disagree by tissue - see dist_dir_blood / _nasal / _solid; NOT a coin flip"]
+  # no call, and a source outside this tissue's ladder holds the pair: say so
+  i <- which(is.na(out$best_direction) & !is.na(held) &
+             out$best_evidence %in% c("distance_uninformative", "distance_tissue_conflict", "no_evidence"))
+  if (length(i)) {
+    na_txt <- sprintf("held only by %s, not admitted in %s (not validated above .50 where it would answer)", held[i], rank_tissue)
+    data.table::set(out, i = i, j = "note", value = ifelse(
+      out$best_evidence[i] == "distance_tissue_conflict", paste0(na_txt, " | ", out$note[i]), na_txt))
+  }
   out[get("best_evidence") == "distance_only", "note" :=
         "distance-only prior; weakest tier, treat as orienting a hypothesis"]
   out[which(get("smr_agreement") == FALSE), "note" := paste0(
@@ -1455,6 +1471,7 @@ print.cpgd_full <- function(x, ...) {
   conflict <- CC$conflict
   lad  <- .cpgd_apply_ladder(cand, .cpgd_rung_order(tissue), conflict, n)
   best <- lad$best; rkey <- lad$key
+  held <- .cpgd_held_not_admitted(cand, .cpgd_rung_order(tissue), n)
   i <- which(is.na(rkey) & P$dist_unanimous %in% TRUE)
   rkey[i] <- "distance_uninformative"
   i <- which(is.na(rkey) & !is.na(P$abs_dist))
@@ -1505,9 +1522,16 @@ print.cpgd_full <- function(x, ...) {
   data.table::set(P, j = "best_accuracy",
                   value = .cpgd_accuracy_number(bacc, accuracy))
   P[, "usable" := !is.na(best)]
+  # A pair that only a source outside this tissue's ladder holds is not called
+  # for THAT reason, and the reason names the source. (The evidence class is
+  # unchanged; only the sentence is.)
+  not_adm <- sprintf("held only by %s, not admitted in %s (not validated above .50 where it would answer)", held, tissue)
   P[, "abstain_reason" := data.table::fcase(
       !is.na(best), "",
       src == "tissue_conflict", "catalogue tissues returned opposite directions; not resolved",
+      !is.na(held) & src == "distance_tissue_conflict",
+        paste0(not_adm, "; distance curves disagree by tissue - see dist_dir_blood/_nasal/_solid"),
+      !is.na(held), not_adm,
       src == "distance_uninformative", "distance curves agree in sign but sit on 0.5; no usable signal",
       src == "distance_tissue_conflict", "distance curves disagree by tissue - see dist_dir_blood/_nasal/_solid",
       src == "no_evidence", "no direction evidence held for this CpG-gene pair",

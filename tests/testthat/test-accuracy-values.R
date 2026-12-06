@@ -55,12 +55,42 @@ test_that("the rank table is well formed and its intervals are the Wilson interv
   expect_equal(R$lo, round(w[, "lo"], 4), tolerance = 1e-4)
   expect_equal(R$hi, round(w[, "hi"], 4), tolerance = 1e-4)
   # every source the ladders use has a description; all but two have a row:
-  # the replicated nasal sign (nasal epithelium has one donor group) and the
-  # solid-tissue model's tier-B single call (since the 0.99.7 lookups the solid
-  # model's tier-B calls abstain, so no yardstick pair)
+  # the solid-tissue model's tier-B single call (since the 0.99.7 lookups the
+  # solid model's tier-B calls abstain, so no yardstick pair) and the farthest
+  # distance band (the curves are never unanimous there). The replicated nasal
+  # sign has rows since CAAPA and URECA joined EVA-PR (2 Dec 2026)
   expect_true(all(CPGD_LADDER_SOURCES %in% names(CPGD_RUNG_DESC)))
   expect_identical(setdiff(CPGD_LADDER_SOURCES, R$source),
-                   c("measured_nasal_replicated", "catalogue_single_solid_B", "distance_only_b6"))
+                   c("catalogue_single_solid_B", "distance_only_b6"))
+})
+
+test_that("the ladder steps are well formed: Wilson intervals of their counts, admitted, 30+ pairs", {
+  S <- CPGD_LADDER_STEPS
+  expect_identical(names(S), c("target", "age", "step", "source", "yardstick", "n", "k", "agree", "lo", "hi"))
+  expect_false(anyDuplicated(paste(S$target, S$age, S$source)) > 0)
+  expect_false(anyDuplicated(paste(S$target, S$age, S$step)) > 0)
+  expect_true(all(S$source %in% CPGD_LADDER_SOURCES))
+  expect_setequal(unique(paste(S$target, S$age)),
+                  c("blood adult", "blood child", "nasal_epithelium any", "solid_tissue any"))
+  w <- t(mapply(function(k, n) cpgdirection:::.cpgd_wilson(k, n), S$k, S$n))
+  expect_equal(S$agree, round(w[, "agree"], 4), tolerance = 1e-4)
+  expect_equal(S$lo, round(w[, "lo"], 4), tolerance = 1e-4)
+  expect_equal(S$hi, round(w[, "hi"], 4), tolerance = 1e-4)
+  # a step of the walk: 30 or more pairs answered, lower bound above 0.5, and a
+  # distance band at the distance floor on its point (child rows are figures
+  # on the adult order, not steps of a walk, and carry any n)
+  A <- S[S$age != "child", ]
+  expect_true(all(A$n >= 30L & A$lo > 0.5))
+  expect_true(all(A$agree[startsWith(A$source, "distance_")] >= cpgdirection:::CPGD_DISTANCE_FLOOR))
+  for (t in CPGD_TISSUES) {
+    a <- A[A$target == t, ]
+    expect_identical(sort(a$step), seq_len(nrow(a)), info = t)
+  }
+  # child blood: the adult order, for sources above the first distance band only
+  ad <- S[S$target == "blood" & S$age == "adult", ]; ch <- S[S$target == "blood" & S$age == "child", ]
+  first_dist <- min(ad$step[startsWith(ad$source, "distance_only")])
+  expect_true(all(ch$source %in% ad$source[ad$step < first_dist]))
+  expect_identical(ch$step, ad$step[match(ch$source, ad$source)])
 })
 
 test_that("cpgd_accuracy_values(): one row per quoted string, probabilities, lower <= median", {
@@ -84,6 +114,36 @@ test_that("cpgd_accuracy_values(): one row per quoted string, probabilities, low
     expect_true(all(stats::na.omit(lab) %in% V$label), info = paste(t, a))
   }
   expect_true(all(CPGD_BRAIN_TARGET_ACCURACY %in% V$label))
+})
+
+test_that("a ladder source is quoted where it answers; without a step, on all the pairs it covers", {
+  quoted <- cpgdirection:::.cpgd_figure; all_pairs <- cpgdirection:::.cpgd_rung_figure1
+  S <- CPGD_LADDER_STEPS
+  for (t in CPGD_TISSUES) {
+    age <- if (t == "blood") "adult" else "any"
+    st <- S[S$target == t & S$age == age, ]
+    for (s in CPGD_LADDER_SOURCES) {
+      f <- quoted(s, t, age); i <- match(s, st$source)
+      if (!is.na(i)) {
+        expect_identical(f$basis, "as answered", info = paste(t, s))
+        expect_equal(c(f$agree, f$lo, f$hi, f$n), c(st$agree[i], st$lo[i], st$hi[i], st$n[i]), info = paste(t, s))
+        expect_match(cpgdirection:::.cpgd_rung_text(s, f), "\\(where it answers, vs .*, n=", info = paste(t, s))
+      } else {
+        expect_identical(f, all_pairs(s, t, age), info = paste(t, s))
+      }
+    }
+  }
+  # a source that is not a ladder source is always quoted on all the pairs it covers
+  for (s in c("catalogue_model_blood_A", "distance_curve_solid_b1"))
+    expect_identical(quoted(s, "blood", "adult"), all_pairs(s, "blood", "adult"))
+  # child blood: the HELIX figure of the step from 100 answered pairs, the adult step otherwise
+  ad <- S[S$target == "blood" & S$age == "adult", ]; ch <- S[S$target == "blood" & S$age == "child", ]
+  for (s in ad$source) {
+    f <- quoted(s, "blood", "child"); i <- match(s, ch$source)
+    if (!is.na(i) && ch$n[i] >= CPGD_CHILD_MIN_N) {
+      expect_identical(f$population, "child blood", info = s); expect_equal(f$agree, ch$agree[i], info = s)
+    } else expect_identical(f, quoted(s, "blood", "adult"), info = s)
+  }
 })
 
 test_that("a figure is the source's own in its tissue from 30 pairs, cross-tissue below", {
@@ -124,62 +184,64 @@ test_that("a figure is the source's own in its tissue from 30 pairs, cross-tissu
 
 # ---- the order -------------------------------------------------------------------
 
-test_that("the order is the lower bound alone; a point below 0.5 never answers", {
-  fig <- cpgdirection:::.cpgd_rung_figure1
+test_that("the order is the walk's: the sources with a step, in step order, each above 0.5 where it answers", {
+  fig <- cpgdirection:::.cpgd_figure
   for (t in CPGD_TISSUES) {
     age <- if (t == "blood") "adult" else "any"
     o <- order_in(t)
+    st <- CPGD_LADDER_STEPS[CPGD_LADDER_STEPS$target == t & CPGD_LADDER_STEPS$age == age, ]
+    expect_identical(o, st$source[order(st$step)], info = t)
     F <- lapply(o, function(s) fig(s, t, age))
     lo <- vapply(F, `[[`, numeric(1), "lo")
-    pt <- vapply(F, `[[`, numeric(1), "agree")
-    # non-increasing lower bound; ties broken by the point estimate
-    expect_false(is.unsorted(rev(lo)), info = t)
-    tie <- which(diff(lo) == 0)
-    expect_true(all(pt[tie] >= pt[tie + 1L]), info = t)
-    # in: every source with a figure whose point is >= 0.5 (a distance band:
-    # >= 0.55, the distance floor); out: the rest
-    for (s in CPGD_LADDER_SOURCES) {
-      f <- fig(s, t, age)
-      floor_s <- if (startsWith(s, "distance_")) cpgdirection:::CPGD_DISTANCE_FLOOR else 0.5
-      expect_identical(s %in% o, !is.null(f) && f$agree >= floor_s, info = paste(t, s))
-    }
+    # in: every source with a step; each carries a lower bound above 0.5 on the
+    # pairs it answers. The lower bounds need not fall from step to step: each
+    # is measured on what the steps above left unanswered
+    expect_true(all(lo > 0.5), info = t)
+    expect_true(all(vapply(F, `[[`, character(1), "basis") == "as answered"), info = t)
+    for (s in CPGD_LADDER_SOURCES) expect_identical(s %in% o, s %in% st$source, info = paste(t, s))
   }
   ob <- order_in("blood")
-  # a small sample does not outrank a large one on a noisy point: the blood
-  # model's tier-B single calls (40 pairs) sit below the catalogue consensus
-  # (2,145 pairs) although their point estimates are level
-  expect_gt(match("catalogue_single_blood_B", ob), match("catalogue_consensus_A", ob))
+  # a source with fewer than 30 pairs left to answer takes no step: the blood
+  # model's tier-B single calls (40 pairs in all) are not in the blood ladder
+  expect_false("catalogue_single_blood_B" %in% ob)
   # the SMR bands are ranked like any source: the top band above a single
   # measured blood study, the bands in the order of their accuracy
   expect_lt(match("smr_acc_95", ob), match("measured_blood_single", ob))
   expect_false(is.unsorted(match(paste0("smr_acc_", c(95, 90, 80, 65, 55)), ob)))
-  # distance is ranked by band: the nearest band above the solid model's and
-  # the nasal model's single calls, and the bands in the order of their distance
-  expect_gt(match("catalogue_single_solid_A", ob), match("distance_only_b1", ob))
-  expect_lt(match("distance_only_b1", ob), match("catalogue_single_nasal_A", ob))
+  # a source that is at chance where it would answer has no step: the nasal
+  # model's single tier-A calls in blood (0.61 on all the pairs they cover,
+  # 0.47 on the pairs left to them), the solid model's in nasal epithelium
+  # (0.59 and 0.49)
+  expect_false("catalogue_single_nasal_A" %in% ob)
+  expect_false("catalogue_single_solid_A" %in% order_in("nasal_epithelium"))
+  # distance is ranked by band, the bands in the order of their distance
   expect_lt(match("distance_only_b1", ob), match("distance_only_b2", ob))
   expect_lt(match("distance_only_b2", ob), match("distance_only_b3", ob))
   # the lowest SMR band is below 0.5 in solid tissue: it never answers there
   expect_false("smr_acc_55" %in% order_in("solid_tissue"))
-  # nasal epithelium has one donor group (EVA-PR): no nasal sign is replicated
-  for (t in CPGD_TISSUES) expect_false("measured_nasal_replicated" %in% order_in(t), info = t)
+  # nasal epithelium has three donor groups (EVA-PR, CAAPA, URECA): a replicated
+  # nasal sign answers in every tissue, first in its own
+  for (t in CPGD_TISSUES) expect_true("measured_nasal_replicated" %in% order_in(t), info = t)
+  expect_identical(order_in("nasal_epithelium")[1], "measured_nasal_replicated")
   # the order takes no age: age_group changes numbers, never rungs (tested on
   # the pairs below and on real data)
   expect_identical(names(formals(cpgdirection:::.cpgd_rung_order)), c("target", "pool"))
 })
 
-test_that("a point below 0.5 is left out of the order, whatever its lower bound", {
-  # pinned on made-up figures, so that it does not depend on the data (with
-  # the 0.99.7 lookups, catalogue_single_blood_A in nasal epithelium is one:
-  # 0.468 [0.333])
-  local_mocked_bindings(.cpgd_rung_figure1 = function(source, target = "blood", age = "adult")
-    switch(source,
-           a = list(agree = 0.49, lo = 0.48),
-           b = list(agree = 0.60, lo = 0.40),
-           c = list(agree = 0.90, lo = 0.70),
-           NULL))
-  expect_identical(cpgdirection:::.cpgd_rung_order("blood", pool = c("a", "b", "c", "d")),
-                   c("c", "b"))
+test_that("the order is the step order; a step at or under 0.5 on its lower bound never answers", {
+  # pinned on made-up steps, so that it does not depend on the data (PI rulings
+  # of 2 Dec 2026). The walk never writes such a step; the order checks again.
+  # A distance band also needs its point at the distance floor.
+  local_mocked_bindings(.cpgd_ladder_steps = function(target, age)
+    data.frame(step = 1:7, source = c("c", "g", "a", "b", "e", "distance_y", "distance_x"),
+               agree = c(0.90, 0.56, 0.49, 0.60, 0.56, 0.58, 0.54),
+               lo = c(0.70, 0.51, 0.48, 0.40, 0.50, 0.53, 0.52), stringsAsFactors = FALSE))
+  expect_identical(cpgdirection:::.cpgd_rung_order("blood", pool = c("a", "b", "c", "d", "e", "g",
+                                                                    "distance_x", "distance_y")),
+                   c("c", "g", "distance_y"))
+  # the order is the walk's, not a ranking of the lower bounds: g (0.51) answers before distance_y (0.53)
+  expect_identical(cpgdirection:::.cpgd_rung_order("blood", pool = c("distance_y", "g")), c("g", "distance_y"))
+  expect_identical(cpgdirection:::CPGD_ADMIT_LOWER, 0.5)
 })
 
 test_that("the ladder answers with the first source in the order; conflicts stop at distance", {
@@ -406,7 +468,7 @@ test_that("distance keys: the band of |CpG - TSS|; a band below the floor suppli
 
 test_that("strings map to numbers; lower floors at 0.5; 'any' takes the smaller", {
   la <- cpgdirection:::.cpgd_rung_label("smr_acc_65", "blood", "adult")
-  fa <- cpgdirection:::.cpgd_rung_figure1("smr_acc_65", "blood", "adult")
+  fa <- cpgdirection:::.cpgd_figure("smr_acc_65", "blood", "adult")
   expect_equal(num(la, "median"), fa$agree)
   expect_equal(num(la), max(fa$lo, 0.5))
   lk <- cpgdirection:::.cpgd_rung_label("smr_acc_95", "blood", "child")

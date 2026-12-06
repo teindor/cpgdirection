@@ -35,8 +35,8 @@ ag_pairs <- function(...) cpg_gene_pairs(ag_cpgs, universal = FALSE, verbose = F
 
 # ---- constants -------------------------------------------------------------
 
-test_that("child blood quotes HELIX where HELIX scores the source on 100+ pairs, adult otherwise", {
-  R <- CPGD_RUNG_ACCURACY
+test_that("child blood quotes HELIX where the source answers 100+ HELIX pairs at its step, adult otherwise", {
+  R <- CPGD_LADDER_STEPS
   for (src in c("smr_acc_95", "smr_acc_80", "smr_acc_65", "catalogue_consensus_A")) {
     ch <- R[R$source == src & R$target == "blood" & R$age == "child", ]
     k <- cpgdirection:::.cpgd_rung_label(src, "blood", "child")
@@ -107,8 +107,9 @@ test_that("the default output: as at 8896789 except the ranked ladder and the tw
   expect_identical(p$best_expected_accuracy,
                    c(cpgdirection:::.cpgd_rung_label(rk, "blood", "adult"), NA))
   expect_true(all(grepl("in adult blood", p$best_expected_accuracy[1:4], fixed = TRUE)))
-  # the number: the lower Wilson bound of the same validation, floored at 0.5
-  R <- CPGD_RUNG_ACCURACY[CPGD_RUNG_ACCURACY$target == "blood" & CPGD_RUNG_ACCURACY$age == "adult", ]
+  # the number: the lower Wilson bound of the source where it answers (its
+  # step of the blood ladder), floored at 0.5
+  R <- CPGD_LADDER_STEPS[CPGD_LADDER_STEPS$target == "blood" & CPGD_LADDER_STEPS$age == "adult", ]
   lo <- R$lo[match(rk, R$source)]
   expect_identical(p$best_accuracy, c(pmax(lo, 0.5), NA))
   # in solid tissue too the single measured study outranks that SMR band:

@@ -29,8 +29,10 @@ stopifnot(!anyDuplicated(CPGD_EVIDENCE))
 
 # Share of HELIX-tested pairs with nominal p < 0.05, by rung (5% expected under
 # the null). The complement is "not detected at n = 823", not "absent".
-CPGD_SMR_DETECTION_CHILD <- c(replicated = 0.40, high = 0.40, moderate = 0.20,
-                              weak = 0.28, reported = 0.21)
+# Layer as shipped (smr_directions_v2; 308,440 pairs HELIX tested). Before
+# INTERVAL the shares were 0.40, 0.40, 0.20, 0.28 and 0.21.
+CPGD_SMR_DETECTION_CHILD <- c(replicated = 0.41, high = 0.33, moderate = 0.17,
+                              weak = 0.22, reported = 0.20)
 
 # child_blood_helix values in smr_directions (Hub version with the column):
 # sig = HELIX sigPair; nominal = p < 0.05, not sig; null = tested, p >= 0.05;

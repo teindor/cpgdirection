@@ -17,7 +17,7 @@ test_that("the measured table carries cohort provenance and no tumour class", {
   expect_true(all(M$source %in% c("eqtm_atlas", "packaged_v1", "helix_dryad_2022", "wang2021_S2",
                                   "kreitmaier2026_msk", "liu2022_kidney", "delahaye2018_placenta",
                                   "voisin2016_adipose", "kennedy2018_gtp", "bios_li2021",
-                                  "blueprint_chen2016")))
+                                  "blueprint_chen2016", "caapa_nasal_geo", "ureca_nasal_geo")))
 })
 
 test_that("BIOS whole blood is one donor group and BLUEPRINT's three cell types are one", {

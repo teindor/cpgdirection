@@ -27,7 +27,11 @@ appears in \code{best_expected_accuracy}, \code{expected_accuracy} or
 \describe{
   \item{\code{"lower"} (default)}{the lower bound of the Wilson 95\%
     interval of the source's agreement with the tissue's independent
-    yardstick (the cluster-bootstrap interval for brain T1/T2). The number
+    yardstick (the cluster-bootstrap interval for brain T1/T2). For a
+    source of the direction ladder the agreement is measured where the
+    source answers, on the yardstick pairs no higher-ranked source covers
+    (\code{basis} = \code{"as answered"}); a figure quoted outside the
+    ladder is on every pair the source covers. The number
     a call returns is never below 0.5: where a small sample's bound dips
     under it, the conservative number is "uninformative", not a weight that
     would reverse the sign. The \code{lower} column of this table shows the
@@ -58,9 +62,14 @@ tissue against a measured yardstick independent of it: MESA monocytes and T
 cells for adult blood (not a catalogue training cohort, not an SMR arm);
 HELIX child blood pairs outside the blood catalogue's training set; EVA-PR
 nasal epithelium pairs outside the nasal catalogue's training set (the nasal
-catalogue is trained on EVA-PR, so its nasal figure is same-study); FUSION
+catalogue is trained on EVA-PR, so its nasal figure is same-study) and,
+from the December 2026 build, the CAAPA and URECA nasal cohorts, each held
+out in turn; FUSION
 muscle and GTEx solid tissues, each held out in turn. The same figures order
-the ladder in each tissue (see \code{\link{cpg_expression_direction}}).
+the ladder in each tissue (see \code{\link{cpg_expression_direction}}): a
+source answers in a tissue only where the lower bound of its figure, on at
+least 30 held-out pairs it would answer, is above 0.5, so every call
+carries a weight.
 Agreement with a yardstick that itself carries error sits a little below
 the probability of being right; every source in a tissue faces the same
 yardstick, so their order is unaffected.

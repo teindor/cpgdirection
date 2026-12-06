@@ -211,25 +211,32 @@ call's tissue answers.
 
 The order is not fixed. \code{tools/validate_rung_accuracy.R} scores every
 source in each tissue against a measured yardstick independent of it (adult
-blood: MESA monocytes and T cells; nasal epithelium: EVA-PR; solid tissue:
+blood: MESA monocytes and T cells; nasal epithelium: the CAAPA and URECA
+cohorts, each held out in turn, and the EVA-PR pairs outside the nasal
+catalogue's training set; solid tissue:
 FUSION and GTEx, each held out in turn), and the sources are ranked there by
 the lower bound of the 95\% interval of that agreement
 (\code{\link{cpgd_accuracy_values}}) -- the number a call returns by
 default, so the answering source always carries the highest weight
 available and a small sample cannot outrank a large one on a noisy point.
 Nothing else enters the order: no tier, stratum or parent placement. The
-tissue is \code{target_tissue}, else blood. A source whose point estimate
-there is below 0.5, or that no yardstick scores at all, never answers in
-that tissue. A catalogue
+tissue is \code{target_tissue}, else blood. The order and the number are
+those of the ladder as it answers: each source is scored on the held-out
+pairs no higher source answered, and one whose lower bound there does not
+exceed 0.5, or that no yardstick scores at all, never answers in that
+tissue. A catalogue
 consensus is between predicted calls on the same gene (a DIRECT_eQTM row is
 a measured sign and answers through the measured rung of its tissue);
 models naming different genes are single calls about their own genes.
 Where predicted calls on the same gene disagree, no source ranked at or
 below the distance curves settles it (\code{tissue_conflict}). Age never
-changes the order. In adult blood replicated SMR S1 ranks above a single
-measured blood study, SMR moderate just above the catalogue consensus, and
-single calls of the nasal and solid-tissue models fall below the distance
-curves.
+changes the order. In adult blood a pair measured in two blood cohorts
+answers first and the top SMR band next, ahead of a single measured blood
+study; single calls of the nasal and solid-tissue models, and the distance
+band from 10 to 50 kb, answer nothing there (December 2026 tables). A pair
+held only by a source outside the tissue's ladder is not called, and the
+\code{note} names that source (\code{abstain_reason} in
+\code{\link{cpg_gene_pairs}}).
 \code{best_rung} names the source that answered.
 
 Passing a specific \code{tissue} instead returns the single-tissue result,

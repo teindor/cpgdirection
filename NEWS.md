@@ -1,5 +1,84 @@
-# cpgdirection 1.1.0 (in development -- lands after Bioconductor accepts 0.99.x)
+# cpgdirection 1.1.0
 
+* **Release (6 December 2026).** Tagged `v1.1.0`. The Bioconductor review
+  branch (0.99.x) is not changed by this release.
+  - **Opt-in tables rebuilt on the December ladder.**
+    `coupling_scores_blood` and `contrast_accuracy_blood` cover its
+    1,270,391 called blood pairs. The tables of 29 Nov covered the
+    1,386,312 pairs of the earlier ladder: 26,046 calls made now had no
+    row, and 141,967 rows were pairs no longer called. Coupling: the same
+    model, refit by `tools/build_coupling_scores_blood.R` (HELIX, genes
+    held out: AUC 0.896, as before; pairs at 0.10 or more 122,670, was
+    115,633; rank correlation with the earlier scores 0.968 on the pairs
+    in both; reports in `tools/reports/build_coupling_scores_blood.md` and
+    `tools/reports/check_coupling_scores_blood.md`). Contrast:
+    `tools/build_contrast_accuracy.R` on the new calls and scores (held-out
+    top band predicted 0.683, observed 0.638 net; report in
+    `tools/reports/build_contrast_accuracy.md`). Both stay opt-in.
+  - **Where the two tables are.** Files of the cpgdirectionData Zenodo
+    record (doi:10.5281/zenodo.22225163), read from the directory named by
+    `options(cpgdirection.data_dir = )`. They are not Hub resources yet.
+  - **BIOS.** H.-J. Westra, corresponding author of Li et al. 2021, agreed
+    on 1 Dec 2026 to a copy of the BIOS results in the package, with a
+    reference to the preprint, its Supplementary Table 2 and the authors'
+    Zenodo record (doi:10.5281/zenodo.4666994). All three are cited in
+    `?cpgd_measured_eqtms`.
+  - **Checked on the released tree.** The full test suite passes. A fresh
+    run of `tools/validate_rung_accuracy.R` reproduces `CPGD_RUNG_ACCURACY`
+    and `CPGD_LADDER_STEPS` row for row; its reports are regenerated.
+  - **Detection in child blood, current rungs.** `CPGD_SMR_DETECTION_CHILD`
+    and `?cpgd_smr_directions` give the shares for the layer as shipped
+    (308,440 pairs HELIX tested): 0.41 replicated, 0.33 high, 0.17
+    moderate, 0.22 weak, 0.20 reported. The figures quoted before (0.40,
+    0.40, 0.20, 0.28, 0.21) are those of the layer before INTERVAL.
+
+* **The ladder as it answers (December 2026).**
+  - **What.** In each tissue the order of the sources, and the accuracy a
+    call carries, now come from a stepwise walk over the held-out yardstick
+    pairs: at each step the source with the highest lower bound on the pairs
+    still unanswered answers them. A source answers only where that lower
+    bound is above 0.5, on at least 30 pairs. `CPGD_LADDER_STEPS` in
+    `R/rung_accuracy_table.R` holds the 69 steps (blood, child blood, nasal
+    epithelium, solid tissue); `tools/validate_rung_accuracy.R --write-r`
+    writes it, and `tools/reports/validate_rung_accuracy_as_answered.md`
+    shows every source on all the pairs it covers against the pairs it
+    answers.
+  - **Why.** A source's figure on every pair it covers overstates what it
+    delivers on the pairs it is left to answer. In nasal epithelium the
+    solid-tissue model's single calls agree 0.59 with the yardstick on all
+    the pairs they cover and 0.50 to 0.52 where they are the answer, and
+    2,947 nasal calls that carried 0.50 agreed 0.525, 0.496 and 0.503 with
+    the nasal yardsticks.
+  - **Effect.** Every call carries a weight: none is returned at 0.50. In
+    blood, single calls of the nasal and solid-tissue models, the distance
+    band from 10 to 50 kb and the tier-B catalogue calls no longer answer.
+    Held-out pairs left unanswered: blood 19.7% to 26.1%, nasal 43.3% to
+    44.9%, solid 27.8% to 29.0%. On the 482,089 probes of the 450K array:
+    blood calls 1,386,312 to 1,270,391; nasal calls at 0.50 from 122,493 to
+    none.
+  - **Unchanged.** Figures quoted outside the ladder
+    (`catalogue_model_*`, `distance_curve_*`) stay on every pair the source
+    covers. Child blood takes the adult order, with the child figure where
+    100 or more HELIX pairs score the step.
+* **Two nasal cohorts in the measured layer: CAAPA and URECA.**
+  - Measured nasal pairs grow from 11,045 to 99,664 (CAAPA: Szczesny et al.
+    2024, GSE250513 and GSE240567, n = 308, 66,883 pairs; URECA: Morin et
+    al. 2023 and Altman et al. 2021, GSE217337 and GSE145505, 257 paired
+    samples, 33,557 pairs). Only pairs that survive adjustment for five
+    components of each data type enter. The cohorts agree with each other on
+    0.988 of 8,576 shared pairs and with EVA-PR at 0.947 and 0.946. Each is
+    a nasal yardstick in turn. See `?cpgd_measured_eqtms`.
+  - On the 450K probes, nasal calls answered by measured nasal data go from
+    8,237 to 52,817.
+* **`abstain_reason` names a source that is outside the ladder.** A pair
+  held only by a source that is not admitted in the tissue used to be
+  reported as "distance curves agree in sign but sit on 0.5" or as having no
+  evidence. It now reads "held only by <source>, not admitted in <tissue>".
+  `best_evidence` keeps its class and no call changes.
+* **`tools/build_contrast_accuracy.R`** knows the nasal replicated rung (the
+  two nasal rungs are one level, as the two solid-tissue rungs are). The
+  contrast table was refitted on the December ladder for the release (see
+  the release entry above).
 * **Two adult-blood sources join the measured layer: BIOS whole blood and
   the BLUEPRINT purified cells (PI ruling of 28 Nov 2026). Blood grows from
   46,790 to 90,023 measured pairs.**
@@ -51,9 +130,9 @@
     opt-in. BLUEPRINT is now a feature of the coupling score and no longer
     an external check of it. The SMR layer and its per-pair accuracies are
     unchanged.
-  - **Before any public release.** The Li et al. 2021 preprint is licensed
-    CC BY-NC-ND 4.0; the rows derived from its Supplementary Table 2 need
-    the authors' agreement or an openly licensed source (see
+  - **Permissions.** The Li et al. 2021 preprint is licensed
+    CC BY-NC-ND 4.0; the rows derived from its Supplementary Table 2 are
+    redistributed with the authors' agreement of 1 Dec 2026 (see
     `inst/scripts/make-extdata.md`). BLUEPRINT: the consortium's Data Reuse
     statement (read 28 Nov 2026) sets a publication-priority rule that
     ended with the first major Project paper and carries no clause on
@@ -69,10 +148,11 @@
     differ between two groups, does the called sign match the way they
     moved. Across 15 contrasts of purified blood cell types (GSE110554
     methylation, GSE107011 expression) the answer, net of each contrast's
-    own share of positive and negative pairs, was 0.65 for negative calls
-    measured in blood, 0.57 to 0.58 for positive calls measured in blood, 0.60 for
+    own share of positive and negative pairs, was 0.61 for negative calls
+    measured in blood, 0.56 to 0.61 for positive calls measured in blood, 0.60 for
     negative onco-consensus calls, and 0.46 to 0.52 for every SMR band
-    whatever its across-people accuracy (0.58 to 0.96).
+    whatever its across-people accuracy (0.63 to 0.95). These are the
+    figures of the release table (6 Dec 2026).
   - **What.** With `accuracy = "contrast"` the `best_accuracy` of every
     called blood pair is read from the table `contrast_accuracy_blood`
     (directory named by `options(cpgdirection.data_dir = )`): the fitted
@@ -83,8 +163,9 @@
     `tools/build_contrast_accuracy.R`; report in
     `tools/reports/build_contrast_accuracy.md`.
   - **Held-out check.** Each contrast predicted from the six contrasts that
-    share neither of its cell types: predicted 0.46 to 0.70 across eight
-    bands, observed 0.47 to 0.66, in the same order throughout.
+    share neither of its cell types: predicted 0.46 to 0.68 across eight
+    bands, observed 0.48 to 0.64, in the same order throughout (release
+    table).
   - **Unchanged.** Directions, rungs, usability, the pair set,
     `best_expected_accuracy` and the default (`"lower"`). The value is
     accepted by `cpg_gene_pairs()` only; any other tissue falls back to
@@ -130,16 +211,18 @@
   - **Why.** `best_accuracy` is the probability the sign is right given
     coupling. It does not say whether the CpG and the gene move together in
     the first place, and in most evidence classes most pairs do not: among
-    the ladder pairs HELIX tested, the estimated coupled share is about 0.51
-    for replicated SMR pairs, 0.24 for moderate SMR pairs, 0.14 for
-    single-tissue catalogue pairs and 0.12 for distance-only pairs. A set
+    the ladder pairs HELIX tested, the estimated coupled share is 0.489
+    for replicated SMR pairs, 0.235 for moderate SMR pairs, 0.145 for
+    single-tissue catalogue pairs and 0.113 for distance-only pairs
+    (December ladder; `tools/reports/check_coupling_scores_blood.md`). A set
     statistic that weights by accuracy alone is diluted by the uncoupled
     majority.
   - **Use.** A weighting engine can take
     `best_direction * (2 * best_accuracy - 1) * coupled_share`.
   - **Data.** The table `coupling_scores_blood` (cpg_id, target_gene,
     coupling_score, coupled_share), read from the directory named by
-    `options(cpgdirection.data_dir = )`. It is not a cpgdirectionData
+    `options(cpgdirection.data_dir = )`. It is a file of the
+    cpgdirectionData Zenodo record (doi:10.5281/zenodo.22225163), not a Hub
     resource yet; without it the two columns are `NA` and a message says so.
   - **Limits.** Trained on children's blood. One external check so far (an
     adult lupus case-control data set). Other tissues get `NA`.
@@ -279,7 +362,7 @@
       `Liu2022_kidney`, solid tissue;
     - placenta, Delahaye et al. 2018 (n = 74): 2,314 pairs, cohort
       `Delahaye2018_placenta`, solid tissue;
-    - adipose tissue, Voisin et al. 2016 (n = 118): 427 pairs, cohort
+    - adipose tissue, Volkov et al. 2016 (n = 118): 427 pairs, cohort
       `Voisin2016_adipose`, solid tissue;
     - whole blood of the Grady Trauma Project, Kennedy et al. 2018
       (n = 333, all African American): 3,735 pairs, cohort
@@ -568,8 +651,9 @@
     an SMR accuracy is conditional on the pair being coupled in the tissue,
     and most SMR pairs show no detectable coupling in child blood at n = 823
     (detected at p < 0.05: replicated 0.40, high 0.40, moderate 0.20, weak
-    0.28, reported 0.21). `null` means not detected, not absent, and never
-    changes a rung.
+    0.28, reported 0.21; on the layer with INTERVAL, 0.41, 0.33, 0.17, 0.22
+    and 0.20). `null` means not detected, not absent, and never changes a
+    rung.
   - Coverage limits are stated: blood in children 6-11 and adults; cortex
     1-25 y and adults; no adolescent blood, no fetal or infant cortex, no
     age data for nasal epithelium or solid tissue. Project Alpha users

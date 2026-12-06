@@ -173,13 +173,14 @@ Directly measured cis-eQTM pairs with a replicated sign, 106,188 rows
   `tools/validate_rung_accuracy.R` (its own donor group is excluded there);
   BIOS is not a fold (its cohorts contributed to eQTLGen and GoDMC, the
   data of the SMR arms).
-  **Before any public release:** the Li et al. 2021 preprint is licensed
-  CC BY-NC-ND 4.0, so rows derived from its Supplementary Table 2 need
-  either the authors' agreement or a source with open terms (the authors'
-  Zenodo record 10.5281/zenodo.4666994 is CC BY 4.0; whether it holds the
-  same pairs is not yet checked). Checked 28 Nov 2026: the record holds a
-  direction for 2,757 of the 24,305 pairs, so it does not replace the
-  table; the authors were asked for permission the same day.
+  **Permission (1 Dec 2026).** The Li et al. 2021 preprint is licensed
+  CC BY-NC-ND 4.0, and the authors' Zenodo record
+  (10.5281/zenodo.4666994, CC BY 4.0) holds a direction for 2,757 of the
+  24,305 pairs only (checked 28 Nov 2026), so the rows derive from
+  Supplementary Table 2. H.-J. Westra, the corresponding author, agreed on
+  1 Dec 2026 to a copy of the results in the package, with a reference to
+  the preprint, the supplementary table and the Zenodo record. All three
+  are cited in `?cpgd_measured_eqtms`.
   **BLUEPRINT terms (read 28 Nov 2026).** The matrices are the open tier of
   the EBI FTP site (`blueprint_Epivar/Pheno_Matrix`); the controlled EGA
   data were not used. The Blueprint project Data Reuse statement

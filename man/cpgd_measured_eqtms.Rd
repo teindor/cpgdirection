@@ -15,7 +15,8 @@ A \code{data.table} with \code{cpg_id}, \code{target_gene},
   \code{kreitmaier2026_msk}, \code{liu2022_kidney},
   \code{delahaye2018_placenta}, \code{voisin2016_adipose},
   \code{kennedy2018_gtp}, \code{bios_li2021},
-  \code{blueprint_chen2016} or \code{packaged_v1}).
+  \code{blueprint_chen2016}, \code{caapa_nasal_geo},
+  \code{ureca_nasal_geo} or \code{packaged_v1}).
 }
 \description{
 The CpG-gene pairs that were directly measured in at least one eQTM
@@ -57,6 +58,35 @@ The 250 kb window is enforced on every row; 10 duplicated rows were removed,
 118 pairs dropped as cohort ties and 13 existing pairs changed sign. Liver
 (Wang et al. 2021, 0.841 against shipped solid tissue, interval straddling
 the 0.85 bar) is held out. Nasal epithelium is unchanged.
+}
+
+\section{Nasal cohorts added in 1.1.0 (December 2026 build)}{
+
+The nasal class grows from 11,045 to 99,664 pairs
+(\code{tools/build_nasal_geo2026_extdata.R}, report in
+\code{tools/reports/build_nasal_geo2026_extdata.md}). Two cohorts with
+methylation and expression in the same nasal epithelial samples were
+analysed from their public GEO series with one recipe
+(\code{tools/nasal_eqtm_cis.py}; cis pairs within 250 kb, one
+Benjamini-Hochberg pass at 5\%):
+\itemize{
+  \item \strong{CAAPA} (Szczesny et al. 2024; GSE250513 and GSE240567;
+    n = 308, ages 8 to 80): cohort \code{CAAPA_nasal}, source
+    \code{caapa_nasal_geo}; 66,883 pairs.
+  \item \strong{URECA} (methylation: Morin et al. 2023, GSE217337;
+    expression: Altman et al. 2021, GSE145505; children aged 11): cohort
+    \code{URECA_nasal}, source \code{ureca_nasal_geo}; 33,557 pairs. The
+    two series share no sample identifier; 257 of 280 samples were paired
+    from the data and the rest are left out.
+}
+Only pairs that remain significant after adjustment for five components
+of each data type enter, with the sign of the adjusted correlation; a
+pair whose two analyses give opposite signs is dropped. The two cohorts
+agree with each other on 0.988 of the 8,576 pairs both hold, and with the
+EVA-PR pairs at 0.947 and 0.946; 9,914 nasal pairs are held by two or
+more donor groups that agree. Each cohort is a yardstick in turn in
+\code{tools/validate_rung_accuracy.R}, with every measured source formed
+without its donors.
 }
 
 \section{Solid-tissue source added in 1.1.0 (osteoarthritis joint tissues)}{
@@ -106,7 +136,7 @@ or better (\code{tools/ingest_nov2026_measured_sources.R},
     doi:10.1371/journal.pgen.1007785, S20 Table; n = 74, 450K, RNA-seq):
     2,314 pairs, cohort \code{Delahaye2018_placenta}, source
     \code{delahaye2018_placenta}, solid tissue; 0.901 (n = 434).
-  \item \strong{Adipose tissue} (Voisin et al. 2016, PLoS One,
+  \item \strong{Adipose tissue} (Volkov et al. 2016, PLoS One,
     doi:10.1371/journal.pone.0157776, S20 Table; n = 118, 450K): 427
     pairs, cohort \code{Voisin2016_adipose}, source
     \code{voisin2016_adipose}, solid tissue; 0.913 (n = 277).
@@ -144,7 +174,10 @@ blood pairs already measured at 0.85 or better
     within 250 kb of the gene's start (of 38,997 in the table), cohort
     \code{BIOS_2021_blood}, source \code{bios_li2021}; 0.961 against the
     blood pairs already measured (n = 7,083, Wilson 0.957-0.966). One
-    meta-analysis, so one cohort and one donor group.
+    meta-analysis, so one cohort and one donor group. The authors'
+    results are also archived at Zenodo (doi:10.5281/zenodo.4666994). The
+    pair signs are redistributed here with the authors' permission
+    (H.-J. Westra, 1 December 2026); cite the preprint when you use them.
   \item \strong{BLUEPRINT purified cells} (Chen et al. 2016, Cell,
     doi:10.1016/j.cell.2016.10.026; monocytes, neutrophils and naive CD4
     T cells of 192, 193 and 127 donors, 450K, RNA-seq): the cis eQTMs of

@@ -4,26 +4,38 @@
 # tools/validate_rung_accuracy.R) scores every evidence source in each target
 # tissue against a measured yardstick independent of that source: MESA and
 # BLUEPRINT sorted blood cells for adult blood (each held out in turn), HELIX
-# pairs outside the catalogue's training set for child blood, EVA-PR nasal for
-# nasal epithelium, FUSION, GTEx solid tissue, the osteoarthritis joint tissues
-# and kidney (each held out in turn) for solid tissue. From it:
+# pairs outside the catalogue's training set for child blood, EVA-PR, CAAPA
+# and URECA nasal epithelium (each held out in turn) for nasal epithelium,
+# FUSION, GTEx solid tissue, the osteoarthritis joint tissues and kidney (each
+# held out in turn) for solid tissue. From it:
 #
-#   the ORDER of the ladder in a tissue: sources by the lower bound of the
-#     95% interval of the figure they carry there (below), highest first --
-#     the number a call returns by default, so the source that answers always
-#     carries the highest weight available, and a small sample cannot outrank
-#     a large one on a noisy point. Nothing else enters (no tier, stratum or
-#     parent placement); ties go to the higher point estimate, then the order
-#     of CPGD_LADDER_SOURCES. A source whose point estimate is below 0.5 in
-#     the tissue, or that has no figure (no validation pair in any yardstick),
-#     never supplies a sign there.
-#   the FIGURE a call carries: the source's own agreement and Wilson interval
-#     in the tissue when it has >= 30 yardstick pairs there, else its
-#     cross-tissue figure (all yardsticks pooled, at any n: the interval
-#     carries the sample size). Child blood uses the HELIX
-#     figure where HELIX scores the source on >= 100 pairs, the adult (MESA)
-#     figure otherwise. Age never changes the order (it is the adult figure's
-#     order in blood).
+#   the ORDER of the ladder in a tissue and the FIGURE a call carries are
+#     built together, as the ladder answers (PI rulings of 2 Dec 2026;
+#     CPGD_LADDER_STEPS, generated with the table by the same script). On the
+#     held-out yardstick pairs of the tissue, the source with the highest
+#     lower bound of its 95% interval answers first; among the pairs it left
+#     unanswered, the source with the highest lower bound THERE answers next;
+#     and so on. A source needs 30 or more unanswered pairs to take a step,
+#     and the walk stops when no remaining source has a lower bound above 0.5
+#     on what is left (a distance band must also reach the distance floor,
+#     0.55, on its point estimate). Ties go to the higher point estimate, then
+#     the order of CPGD_LADDER_SOURCES. The figure a call carries is its
+#     source's agreement and Wilson interval at its step: what the source is
+#     worth on the pairs it is the answer for. Before, a source carried its
+#     agreement on every pair it covers, which overstates it where it answers
+#     (a nasal sign used in blood: 0.805 on all the pairs it covers, 0.696
+#     where it answers; in nasal epithelium the solid model's single calls:
+#     0.59 and 0.49). A source with no step in a tissue never answers there.
+#     Child blood: the order is the adult one (age never changes it); a
+#     source ranked above the first distance band carries its figure on the
+#     HELIX pairs it answers in that order when there are >= 100 of them,
+#     the adult figure otherwise (HELIX does not score distance, so the walk
+#     stops there).
+#   CPGD_RUNG_ACCURACY keeps every source's agreement on ALL the pairs it
+#     covers, per tissue. It is what a source reported on its own is worth
+#     (a tissue model's call in the single-tissue result, a tissue's distance
+#     curve), with the cross-tissue figure below 30 pairs, and it is quoted,
+#     marked as such, for a ladder source in a tissue where it has no step.
 #
 # Everything here is computed from the table at run time; nothing is written by
 # hand except the descriptions.
@@ -96,8 +108,61 @@ CPGD_RUNG_DESC <- c(CPGD_RUNG_DESC, local({
   c(agree = p, lo = max(0, c0 - h), hi = min(1, c0 + h))
 }
 
-# The figure one source carries in one tissue and age: list(agree, lo, hi, n,
-# yardstick, basis, population). NULL where the source is unscored.
+# The ladder of one tissue and age as it answers: the rows of
+# CPGD_LADDER_STEPS, in step order.
+.cpgd_ladder_steps <- function(target, age) {
+  # (a table written before the steps existed has none: no source answers)
+  S <- get0("CPGD_LADDER_STEPS", envir = environment(.cpgd_rung_target), inherits = TRUE)
+  if (is.null(S)) {
+    S <- data.frame(target = character(0), age = character(0), step = integer(0), source = character(0),
+                    yardstick = character(0), n = integer(0), k = integer(0), agree = numeric(0),
+                    lo = numeric(0), hi = numeric(0), stringsAsFactors = FALSE)
+  }
+  S <- S[S$target == target & S$age == age, , drop = FALSE]
+  S[order(S$step), , drop = FALSE]
+}
+
+# The figure a ladder source carries where it answers: list(agree, lo, hi, n,
+# yardstick, basis = "as answered", population). NULL where the source has no
+# step in the tissue.
+.cpgd_step_figure <- function(source, target, age) {
+  one <- function(a, pop) {
+    S <- .cpgd_ladder_steps(target, a)
+    i <- match(source, S$source)
+    if (is.na(i)) return(NULL)
+    list(agree = S$agree[i], lo = S$lo[i], hi = S$hi[i], n = S$n[i],
+         yardstick = S$yardstick[i], basis = "as answered", population = pop)
+  }
+  if (identical(target, "blood")) {
+    ad <- one("adult", "adult blood")
+    if (is.null(ad)) return(NULL)
+    if (identical(age, "child")) {
+      ch <- one("child", "child blood")
+      if (!is.null(ch) && ch$n >= CPGD_CHILD_MIN_N) return(ch)
+    }
+    return(ad)
+  }
+  one("any", CPGD_RUNG_TARGETS[[target]])
+}
+
+# The figure the package quotes for a source in one tissue and age. A ladder
+# source with a step in the tissue: its figure where it answers (basis "as
+# answered"). Any other source, and a ladder source without a step there
+# (which never answers): its agreement on all the pairs it covers
+# (.cpgd_rung_figure1()). NULL where the source is unscored.
+.cpgd_figure <- function(source, target = "blood", age = "adult") {
+  target <- .cpgd_rung_target(target)
+  if (source %in% CPGD_LADDER_SOURCES) {
+    f <- .cpgd_step_figure(source, target, age)
+    if (!is.null(f)) return(f)
+  }
+  .cpgd_rung_figure1(source, target, age)
+}
+
+# A source's agreement on ALL the yardstick pairs it covers in one tissue and
+# age (CPGD_RUNG_ACCURACY): list(agree, lo, hi, n, yardstick, basis,
+# population), basis "own" from 30 pairs in the tissue, "cross-tissue" below.
+# NULL where the source is unscored.
 .cpgd_rung_figure1 <- function(source, target = "blood", age = "adult") {
   target <- .cpgd_rung_target(target)
   R <- CPGD_RUNG_ACCURACY
@@ -142,7 +207,9 @@ CPGD_RUNG_DESC <- c(CPGD_RUNG_DESC, local({
   }
   base <- sprintf("%.2f [%.2f, %.2f] in %s: %s", f$agree, f$lo, f$hi, f$population,
                   CPGD_RUNG_DESC[[source]])
-  if (identical(f$basis, "own")) {
+  if (identical(f$basis, "as answered")) {
+    sprintf("%s (where it answers, vs %s, n=%s)", base, f$yardstick, format(f$n, big.mark = ","))
+  } else if (identical(f$basis, "own")) {
     sprintf("%s (vs %s, n=%s)", base, f$yardstick, format(f$n, big.mark = ","))
   } else {
     sprintf("%s (cross-tissue figure, n=%s; %s pair(s) in %s)", base,
@@ -158,7 +225,7 @@ CPGD_RUNG_DESC <- c(CPGD_RUNG_DESC, local({
   ok <- which(!is.na(source))
   if (!length(ok)) return(out)
   u <- unique(source[ok])
-  one <- function(s, a) .cpgd_rung_text(s, .cpgd_rung_figure1(s, target, a))
+  one <- function(s, a) .cpgd_rung_text(s, .cpgd_figure(s, target, a))
   lab <- vapply(u, function(s) {
     if (identical(age, "any")) {
       a <- one(s, "adult"); k <- one(s, "child")
@@ -185,17 +252,20 @@ CPGD_RUNG_DESC <- c(CPGD_RUNG_DESC, local({
   out
 }
 
-# The ladder order in one tissue: sources (of `pool`) by the lower bound of
-# their figure there, highest first, without those whose point estimate is
-# below 0.5 (a distance band: below 0.55). Age never changes it.
+# The ladder order in one tissue: the sources (of `pool`) that have a step
+# there, in step order (.cpgd_ladder_steps(); the adult steps in blood: age
+# never changes the order). The walk that wrote the steps admits a source only
+# with a lower bound above 0.5 on the pairs it answers (CPGD_ADMIT_LOWER; a
+# distance band must also reach the distance floor, 0.55, on its point
+# estimate); the same condition is applied again here, so a step that does not
+# meet it never answers.
+CPGD_ADMIT_LOWER <- 0.5
 .cpgd_rung_order <- function(target = "blood", pool = CPGD_LADDER_SOURCES) {
   target <- .cpgd_rung_target(target)
-  age <- if (identical(target, "blood")) "adult" else "any"
-  F <- lapply(pool, function(s) .cpgd_rung_figure1(s, target, age))
-  pt <- vapply(F, function(f) if (is.null(f)) NA_real_ else f$agree, numeric(1))
-  lo <- vapply(F, function(f) if (is.null(f)) NA_real_ else f$lo, numeric(1))
-  keep <- !is.na(pt) & pt >= ifelse(startsWith(pool, "distance_"), 0.55, 0.5)
-  pool[keep][order(-lo[keep], -pt[keep], seq_along(pool)[keep])]
+  S <- .cpgd_ladder_steps(target, if (identical(target, "blood")) "adult" else "any")
+  keep <- S$source %in% pool & !is.na(S$lo) & S$lo > CPGD_ADMIT_LOWER &
+    (!startsWith(S$source, "distance_") | S$agree >= CPGD_DISTANCE_FLOOR)
+  S$source[keep]
 }
 
 # Apply a ladder. `cand` is a named list of sign vectors (NA = no call), one per
@@ -203,6 +273,23 @@ CPGD_RUNG_DESC <- c(CPGD_RUNG_DESC, local({
 # disagree: from the distance rung down, those rows abstain as
 # tissue_conflict rather than let a weaker source settle the disagreement.
 # Returns list(best, key) where key is the fine source or a state.
+# The sources that hold a sign for a pair but are NOT in the tissue's ladder
+# (their lower bound is not above .50 where they would answer, or too few
+# held-out pairs remained to score them). A pair no admitted source answers is
+# not called; this names what was held, so the reason given for the abstention
+# is the true one. NA where no such source holds the pair.
+.cpgd_held_not_admitted <- function(cand, ord, n) {
+  out <- rep(NA_character_, n)
+  nm <- setdiff(c(intersect(CPGD_LADDER_SOURCES, names(cand)), setdiff(names(cand), CPGD_LADDER_SOURCES)), ord)
+  for (s in nm) {
+    v <- cand[[s]]
+    if (is.null(v)) next
+    i <- which(!is.na(v))
+    out[i] <- ifelse(is.na(out[i]), s, paste(out[i], s, sep = ", "))
+  }
+  out
+}
+
 .cpgd_apply_ladder <- function(cand, ord, conflict, n) {
   best <- rep(NA_real_, n); key <- rep(NA_character_, n)
   conflict[is.na(conflict)] <- FALSE

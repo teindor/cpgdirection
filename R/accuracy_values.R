@@ -9,8 +9,9 @@
 # validations.
 #
 #   lower  - the lower bound of the Wilson 95% interval of the source's
-#            agreement with the tissue's independent yardstick (for the brain
-#            T1/T2 rows, the cluster bootstrap interval). The default.
+#            agreement with the tissue's independent yardstick, for a ladder
+#            source on the pairs it answers (for the brain T1/T2 rows, the
+#            cluster bootstrap interval). The default.
 #   median - the point estimate of the same agreement.
 # Built at run time, so it does not depend on the order R collates the files.
 
@@ -30,20 +31,27 @@
   combos <- rbind(data.frame(target = "blood", age = c("adult", "child")),
                   data.frame(target = c("nasal_epithelium", "solid_tissue"), age = "adult"))
   for (s in names(CPGD_RUNG_DESC)) for (j in seq_len(nrow(combos))) {
-    f <- .cpgd_rung_figure1(s, combos$target[j], combos$age[j])
+    f <- .cpgd_figure(s, combos$target[j], combos$age[j])
     if (is.null(f)) {
       rows[[length(rows) + 1L]] <- r(.cpgd_rung_text(s, NULL), s, "any", 0.5, 0.5,
         NA_real_, "0", "none (no validation pair)",
         "No yardstick pair: the neutral weight 0.5, a sign with no evidence it beats chance")
       next
     }
+    # a ladder source without a step in the tissue never answers there: its
+    # row is its agreement on all the pairs it covers, and says so
+    off <- s %in% CPGD_LADDER_SOURCES && !identical(f$basis, "as answered")
     rows[[length(rows) + 1L]] <- r(
       .cpgd_rung_text(s, f), s, f$population, f$agree, f$lo, f$hi,
       format(f$n, big.mark = ","),
-      if (identical(f$basis, "own")) W else "Wilson 95%, all yardsticks pooled",
-      if (identical(f$basis, "own")) sprintf("%s vs %s", CPGD_RUNG_DESC[[s]], f$yardstick)
-      else sprintf("%s; only %s pair(s) in %s, so the figure pools every yardstick",
-                   CPGD_RUNG_DESC[[s]], f$n_here, f$population))
+      if (identical(f$basis, "cross-tissue")) "Wilson 95%, all yardsticks pooled" else W,
+      paste0(
+        if (identical(f$basis, "as answered"))
+          sprintf("%s, on the pairs it answers in the ladder, vs %s", CPGD_RUNG_DESC[[s]], f$yardstick)
+        else if (identical(f$basis, "own")) sprintf("%s vs %s", CPGD_RUNG_DESC[[s]], f$yardstick)
+        else sprintf("%s; only %s pair(s) in %s, so the figure pools every yardstick",
+                     CPGD_RUNG_DESC[[s]], f$n_here, f$population),
+        if (off) "; all the pairs it covers: it has no step in this tissue's ladder and never answers there" else ""))
   }
   # ---- the brain-target ladder (cpg_brain_bridge), adult cortex ----------
   rows <- c(rows, list(
@@ -95,7 +103,11 @@
 #' \describe{
 #'   \item{\code{"lower"} (default)}{the lower bound of the Wilson 95\%
 #'     interval of the source's agreement with the tissue's independent
-#'     yardstick (the cluster-bootstrap interval for brain T1/T2). The number
+#'     yardstick (the cluster-bootstrap interval for brain T1/T2). For a
+#'     source of the direction ladder the agreement is measured where the
+#'     source answers, on the yardstick pairs no higher-ranked source covers
+#'     (\code{basis} = \code{"as answered"}); a figure quoted outside the
+#'     ladder is on every pair the source covers. The number
 #'     a call returns is never below 0.5: where a small sample's bound dips
 #'     under it, the conservative number is "uninformative", not a weight that
 #'     would reverse the sign. The \code{lower} column of this table shows the
@@ -124,9 +136,14 @@
 #' cells for adult blood (not a catalogue training cohort, not an SMR arm);
 #' HELIX child blood pairs outside the blood catalogue's training set; EVA-PR
 #' nasal epithelium pairs outside the nasal catalogue's training set (the nasal
-#' catalogue is trained on EVA-PR, so its nasal figure is same-study); FUSION
+#' catalogue is trained on EVA-PR, so its nasal figure is same-study) and,
+#' from the December 2026 build, the CAAPA and URECA nasal cohorts, each held
+#' out in turn; FUSION
 #' muscle and GTEx solid tissues, each held out in turn. The same figures order
-#' the ladder in each tissue (see \code{\link{cpg_expression_direction}}).
+#' the ladder in each tissue (see \code{\link{cpg_expression_direction}}): a
+#' source answers in a tissue only where the lower bound of its figure, on at
+#' least 30 held-out pairs it would answer, is above 0.5, so every call
+#' carries a weight.
 #' Agreement with a yardstick that itself carries error sits a little below
 #' the probability of being right; every source in a tissue faces the same
 #' yardstick, so their order is unaffected.
@@ -187,9 +204,12 @@ cpgd_accuracy_values <- function() .cpgd_accuracy_values_table()
     if (!length(v) || anyNA(v)) NA_real_ else min(v)
   }, numeric(1), USE.NAMES = FALSE)
   out[ok] <- num[match(labels[ok], u)]
-  # A sign the ladder supplies has a point estimate of at least 0.5 in its
-  # tissue (sources below that never answer there); where the lower bound of a
-  # small sample dips under 0.5, the conservative number is "uninformative",
+  # A sign the ladder supplies comes from a source whose lower bound exceeds
+  # 0.5 on the pairs it answers in its tissue (.cpgd_rung_order()), so the
+  # floor no longer acts on a ladder call in adult blood, nasal epithelium or
+  # solid tissue. It remains for the figures the walk does not gate: a
+  # child-blood figure (the order is the adult one), the single-tissue result
+  # and an unscored source. There the conservative number is "uninformative",
   # 0.5, never a weight that would reverse the sign.
   pmax(out, 0.5)
 }

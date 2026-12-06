@@ -18,10 +18,22 @@
 #   blood, child  HELIX Dryad cell-adjusted (Ruiz-Arenas et al. 2022; 6-11 y,
 #                 n = 823), restricted to pairs the blood catalogue does NOT
 #                 hold as DIRECT_eQTM, so no catalogue training label is reused.
-#   nasal         EVA-PR nasal epithelium (all Atlas subsets), restricted to
-#                 pairs the nasal catalogue does not hold as DIRECT_eQTM. The
-#                 nasal catalogue was trained on EVA-PR: its figure is
-#                 same-study, flagged in the report.
+#   nasal         three folds pooled, each donor group held out in turn and
+#                 scored by the measured nasal pairs of the others (PI ruling
+#                 of 2 Dec 2026): EVA-PR nasal epithelium (all Atlas subsets),
+#                 restricted to pairs the nasal catalogue does not hold as
+#                 DIRECT_eQTM (the nasal catalogue was trained on EVA-PR: its
+#                 figure on this fold is same-study, flagged in the report);
+#                 CAAPA (Szczesny et al. 2024; GSE250513 + GSE240567, n = 308)
+#                 and URECA (Morin et al. 2023, Altman et al. 2021; GSE217337 +
+#                 GSE145505, n = 257), cis eQTMs rebuilt from the public GEO
+#                 matrices by tools/nasal_eqtm_cis.py, pairs that survive
+#                 adjustment for five components of each data type only
+#                 (tools/build_nasal_geo_add_file.py). Neither trained a
+#                 catalogue model, fitted a distance curve or is an SMR arm,
+#                 so on these two folds every pair counts and distance is
+#                 scored. A pair measured in several folds counts once (the
+#                 first fold in that order).
 #   solid         four folds pooled, each donor group held out in turn and
 #                 scored by the measured solid pairs of the others: FUSION
 #                 skeletal muscle, GTEx solid tissues, the osteoarthritis joint
@@ -82,6 +94,8 @@
 #   target_gene, direction, tss_dist; one row per cell type and pair),
 #   tools/out/measured_eqtms_add_bios_blueprint.csv.gz (--bios-blueprint; tools/ingest_bios_blueprint_measured.R:
 #   the BIOS and BLUEPRINT pairs the package ships),
+#   tools/out/measured_eqtms_add_nasal_geo2026.csv.gz (--nasal-geo; tools/build_nasal_geo_add_file.py: the
+#   component-adjusted CAAPA and URECA nasal pairs, one row per cohort and pair),
 #   the Atlas long table written by inst/scripts/build_measured_eqtms.R, package data.
 # Writes tools/reports/validate_rung_accuracy.md and tools/out/rung_accuracy.csv.
 
@@ -99,12 +113,13 @@ add_oa     <- get_arg("--kreitmaier", "tools/out/measured_eqtms_add_kreitmaier20
 add_nov    <- get_arg("--nov-sources", "tools/out/measured_eqtms_add_nov2026_sources.csv.gz")
 add_bp     <- get_arg("--blueprint", "tools/out/blueprint_eqtm_pooled.csv.gz")   # per cell type: fold and measured source
 add_bb     <- get_arg("--bios-blueprint", "tools/out/measured_eqtms_add_bios_blueprint.csv.gz")
+add_ng     <- get_arg("--nasal-geo", "tools/out/measured_eqtms_add_nasal_geo2026.csv.gz")   # CAAPA and URECA nasal
 out_md     <- get_arg("--out-md", "tools/reports/validate_rung_accuracy.md")
 out_csv    <- get_arg("--out-csv", "tools/out/rung_accuracy.csv")
 out_r      <- get_arg("--write-r")   # e.g. R/rung_accuracy_table.R: the table the package ranks by
 stopifnot(file.exists("DESCRIPTION"), grepl("^Package: cpgdirection", readLines("DESCRIPTION", 1)),
           file.exists(atlas_long), file.exists(add_helix), file.exists(add_wang), file.exists(add_oa),
-          file.exists(add_nov), file.exists(add_bp), file.exists(add_bb))
+          file.exists(add_nov), file.exists(add_bp), file.exists(add_bb), file.exists(add_ng))
 suppressMessages(pkgload::load_all(".", quiet = TRUE))
 rd <- function(f) cpgdirection:::.cpgd_fread(f)
 gk <- function(x) gsub("_", "-", toupper(trimws(x)))
@@ -170,7 +185,14 @@ bb_bp <- BB[source == "blueprint_chen2016", .(pk = paste(cpg_id, gk(target_gene)
 BPm <- BP[pk %chin% bb_bp$pk]
 chk <- merge(BPm[, .(s = sum(d), n = .N), by = pk], bb_bp, by = "pk", all.y = TRUE)
 stopifnot(!anyNA(chk$s), all(sign(chk$s) == chk$dd), all(chk$n == chk$n_cohorts))
-C <- unique(rbindlist(list(A, H, W, K, N, Mp, BI, BPm[, !"pk"]), use.names = TRUE)[!is.na(d) & d != 0],
+# CAAPA and URECA nasal epithelium (2 Dec 2026): one row per cohort and pair, each its own donor group
+NG <- rd(add_ng)
+stopifnot(all(NG$source %in% c("caapa_nasal_geo", "ureca_nasal_geo")), all(NG$tissue == "nasal_epithelium"),
+          all(NG$cohorts %in% c("CAAPA_nasal", "URECA_nasal")), all(NG$n_cohorts == 1L))
+NG <- NG[, .(cohort = cohorts, tissue, cpg_id, g = gk(target_gene), d = sign(as.numeric(direction)),
+             tss_dist = as.numeric(tss_dist), grp = cpgdirection:::.cpgd_donor_group(cohorts))]
+stopifnot(all(NG$grp == NG$cohort))
+C <- unique(rbindlist(list(A, H, W, K, N, Mp, BI, BPm[, !"pk"], NG), use.names = TRUE)[!is.na(d) & d != 0],
             by = c("cohort", "cpg_id", "g"))
 C[, pk := paste(cpg_id, g)]
 cat(sprintf("measured cohort x pair rows: %s\n", format(nrow(C), big.mark = ",")))
@@ -197,6 +219,10 @@ folds <- list(
   list(target = "nasal_epithelium", age = "any", name = "EVA-PR nasal (non-catalogue pairs)",
        y = C[grp == "EVAPR" & tissue == "nasal_epithelium"], exclude = c("EVAPR"),
        drop_direct = "nasal_epithelium", distance = FALSE),
+  list(target = "nasal_epithelium", age = "any", name = "CAAPA nasal", y = C[grp == "CAAPA_nasal"],
+       exclude = c("CAAPA_nasal"), drop_direct = NULL, distance = TRUE),
+  list(target = "nasal_epithelium", age = "any", name = "URECA nasal", y = C[grp == "URECA_nasal"],
+       exclude = c("URECA_nasal"), drop_direct = NULL, distance = TRUE),
   list(target = "solid_tissue", age = "any", name = "FUSION", y = C[grp == "FUSION"],
        exclude = c("FUSION"), drop_direct = NULL, distance = TRUE),
   list(target = "solid_tissue", age = "any", name = "GTEx solid",
@@ -253,6 +279,7 @@ CAT[, source := fcase(n_call >= 2L & (n_pos == n_call | n_neg == n_call),
                       n_call == 1L, paste0("catalogue_single_", short[single_tissue], "_", single_tier),
                       default = NA_character_)]
 CAT[, d := fifelse(n_call == 1L, single_d, fifelse(n_pos > n_neg, 1, -1))]
+conflict_pk <- CAT[n_call >= 2L & n_pos > 0L & n_neg > 0L]$pk   # catalogue models disagree: the ladder abstains from distance down
 CAT <- CAT[!is.na(source) & source %like% "_[AB]$", .(pk, d, source)]
 # each tissue model's own PREDICTED call, whatever the others say (the
 # single-tissue result labels these; its DIRECT rows are measured signs)
@@ -277,14 +304,17 @@ dist_call <- function(dist) {
 fixed_sources <- rbindlist(list(SS, OO, CAT, MOD), use.names = TRUE)
 
 # ---- score every source on every fold ----------------------------------------
+YARD <- list()   # the yardstick pairs of each fold, for the as-answered section
 score <- function(f) {
   Y <- collapse(f$y)
   if (!is.null(f$drop_direct)) Y <- Y[!(pk %in% direct[[f$drop_direct]])]
+  YARD[[f$name]] <<- data.table(target = f$target, age = f$age, yardstick = f$name, pk = Y$pk)
   setnames(Y, "d", "y")
   # measured sources: non-yardstick, non-overlapping cohorts, by tissue
   R <- C[!(grp %in% f$exclude) & pk %chin% Y$pk]
   if (f$target == "solid_tissue" && "GTEx" %in% f$exclude) R <- R[grp != "GTEx"]
-  if (f$target == "nasal_epithelium") R <- R[grp != "EVAPR"]
+  # (EVA-PR is excluded from the sources of its own fold through `exclude`; on the CAAPA and URECA folds its
+  # nasal pairs are a measured source like any other)
   MS <- R[, .(d = { s <- sum(d); if (s > 0) 1 else if (s < 0) -1 else NA_real_ },
               rep = uniqueN(grp) >= 2L & length(unique(d)) == 1L), by = .(pk, tissue)][!is.na(d)]
   MS[, source := paste0("measured_", short[tissue], "_", fifelse(rep, "replicated", "single"))]
@@ -329,7 +359,7 @@ md <- c("# Every ladder source, scored in each target tissue against an independ
         sprintf("Run %s. Agreement with the yardstick's measured sign, Wilson 95%% CI. Sources are scored standalone, on every yardstick pair where they call (catalogue sources: formed from predicted calls only, as the ladders form them). `n_cpg`: distinct CpGs.",
                 format(Sys.time(), "%Y-%m-%d %H:%M")),
         "",
-        "Yardsticks: adult blood = MESA monocytes + T cells and BLUEPRINT monocytes, neutrophils and T cells; child blood = HELIX Dryad pairs outside the blood catalogue's DIRECT set; nasal = EVA-PR nasal pairs outside the nasal catalogue's DIRECT set (the nasal catalogue is trained on EVA-PR: its rows are same-study); solid = FUSION, GTEx solid, the osteoarthritis joint tissues and kidney, each held out in turn, pooled, each pair once (adult blood pools MESA and BLUEPRINT the same way; each is also a measured source and never scores its own fold). BIOS whole blood votes as a measured source and is not a fold (its cohorts contributed to eQTLGen and GoDMC, the SMR data). Measured cohorts are counted by donor group. SMR pairs are scored by accuracy band (rung not `reported`). Distance is not scored against HELIX or EVA-PR (its blood and nasal curves were fitted on them).",
+        "Yardsticks: adult blood = MESA monocytes + T cells and BLUEPRINT monocytes, neutrophils and T cells; child blood = HELIX Dryad pairs outside the blood catalogue's DIRECT set; nasal = EVA-PR nasal pairs outside the nasal catalogue's DIRECT set (the nasal catalogue is trained on EVA-PR: its rows on that fold are same-study), CAAPA nasal and URECA nasal (component-adjusted pairs rebuilt from GEO), each held out in turn, pooled, each pair once; solid = FUSION, GTEx solid, the osteoarthritis joint tissues and kidney, each held out in turn, pooled, each pair once (adult blood pools MESA and BLUEPRINT the same way; each is also a measured source and never scores its own fold). BIOS whole blood votes as a measured source and is not a fold (its cohorts contributed to eQTLGen and GoDMC, the SMR data). Measured cohorts are counted by donor group. SMR pairs are scored by accuracy band (rung not `reported`). Distance is not scored against HELIX or EVA-PR (its blood and nasal curves were fitted on them); in nasal epithelium it is scored against CAAPA and URECA.",
         "")
 for (tg in unique(pool$target)) for (ag in unique(pool$age[pool$target == tg])) {
   x <- pool[target == tg & age == ag]
@@ -347,6 +377,107 @@ md <- c(md, "## By fold", "", "| target | age | yardstick | source | n | agree |
 dir.create(dirname(out_md), showWarnings = FALSE, recursive = TRUE)
 writeLines(md, out_md)
 cat(sprintf("wrote %s and %s\n", out_md, out_csv))
+
+# ---- as answered -----------------------------------------------------------------
+# The table above scores a source on EVERY yardstick pair it calls. The ladder uses a source only on the pairs no
+# higher-ranked source answers, and a source can be less accurate there (2 Dec 2026: in nasal epithelium the solid
+# catalogue model's single calls agree 0.59 on all the pairs they cover and 0.50 to 0.52 where they are the answer).
+# This section reports, per tissue, on the folds that score distance (so the whole ladder can be walked), with each
+# pair counted once in its first fold and every measured source formed without the fold's own donors:
+#   as answered, current order   the order the package would take from the table above (lower bound above 0.5, a
+#                                distance band also 0.55 on its point; own figure from 30 pairs, else cross-tissue),
+#                                each source scored on the pairs it would answer;
+#   stepwise order               at each step the source with the highest lower bound ON THE PAIRS STILL UNANSWERED
+#                                (30 or more of them) answers them; the walk stops when no remaining source has a
+#                                lower bound above 0.5 there (a distance band: also 0.55 on its point).
+# From the first distance band down, pairs whose catalogue models disagree abstain, as in .cpgd_apply_ladder().
+# The stepwise order and its figures are what the package ranks by and what a call carries (PI ruling of 2 Dec 2026):
+# --write-r writes them as CPGD_LADDER_STEPS beside CPGD_RUNG_ACCURACY. Child blood keeps the adult order; HELIX
+# does not score distance, so it is walked in that order down to the first distance band only, and a source carries
+# its HELIX figure when it answers 100 or more pairs there (CPGD_CHILD_MIN_N), the adult figure otherwise.
+out_aa_md  <- get_arg("--out-as-answered-md", "tools/reports/validate_rung_accuracy_as_answered.md")
+out_aa_csv <- get_arg("--out-as-answered-csv", "tools/out/rung_accuracy_as_answered.csv")
+AA_MIN_N <- 30L
+fig_new <- function(s, tg, ag) {            # the figure the package would carry, from the pooled table of this run
+  r <- pool[source == s & target == tg & age == ag]
+  if (nrow(r) && r$n[1] >= AA_MIN_N) return(c(agree = r$agree[1], lo = r$lo[1], n = r$n[1]))
+  a <- pool[source == s]; if (!nrow(a)) return(NULL)
+  w <- wilson(sum(a$k), sum(a$n)); c(agree = w$p, lo = w$lo, n = sum(a$n))
+}
+admit <- function(s, agree, lo) lo > 0.5 & (!startsWith(s, "distance_") | agree >= 0.55)
+walk <- function(P, ord, conflict, stepwise) {
+  # P: pk, source, hit (logical), one row per pair and source, keyed by pk. Returns one row per answering source.
+  left <- unique(P$pk); avail <- intersect(ord, unique(P$source)); res <- list(); dist_seen <- FALSE; n_conf <- 0L
+  while (length(avail) && length(left)) {
+    X <- P[pk %chin% left & source %chin% avail]
+    if (!nrow(X)) break
+    if (stepwise) {
+      S <- X[, .(n = .N, k = sum(hit)), by = source]; w <- wilson(S$k, S$n); S[, `:=`(agree = w$p, lo = w$lo)]
+      S <- S[n >= AA_MIN_N & admit(source, agree, lo)]
+      if (!nrow(S)) break
+      s <- S[order(-lo, -agree, match(source, ord))]$source[1]
+    } else s <- avail[1]
+    if (!dist_seen && startsWith(s, "distance_only")) {      # conflicts abstain from here down; then look again
+      dist_seen <- TRUE; cf <- intersect(left, conflict); n_conf <- length(cf); left <- setdiff(left, cf); next
+    }
+    a <- X[source == s]; avail <- setdiff(avail, s)
+    if (!nrow(a)) next
+    w <- wilson(sum(a$hit), nrow(a))
+    res[[length(res) + 1L]] <- data.table(step = length(res) + 1L, source = s, n = nrow(a), k = sum(a$hit), agree = w$p, lo = w$lo, hi = w$hi)
+    left <- setdiff(left, a$pk)
+  }
+  list(res = rbindlist(res), unanswered = length(left), conflicts = n_conf)
+}
+YARDS <- rbindlist(YARD)
+steps <- list()
+aa <- list(); aa_md <- c("# The ladder as it answers: each source scored on the pairs it would be the answer for", "",
+  sprintf("Run %s. Folds that score distance only; each yardstick pair once, in its first fold; measured sources formed without the fold's donors. `all pairs it calls`: the figure of tools/reports/validate_rung_accuracy.md, restricted to these folds. `as answered, current order`: the order the package takes from that table. `stepwise order`: at each step the source with the highest lower bound on the pairs still unanswered (%d or more) answers them; it stops when none has a lower bound above 0.5 there. With --write-r the stepwise order and its figures are written to CPGD_LADDER_STEPS in R/rung_accuracy_table.R.",
+          format(Sys.time(), "%Y-%m-%d %H:%M"), AA_MIN_N), "")
+dfolds <- rbindlist(lapply(folds, function(f) data.table(target = f$target, age = f$age, yardstick = f$name, distance = isTRUE(f$distance))))
+for (i in seq_len(nrow(unique(dfolds[distance == TRUE, .(target, age)])))) {
+  ta <- unique(dfolds[distance == TRUE, .(target, age)])[i]; fn <- dfolds[target == ta$target & age == ta$age & distance == TRUE]$yardstick
+  Yk <- unique(YARDS[yardstick %chin% fn][, ford := match(yardstick, fn)][order(ford)], by = "pk")[, .(pk, yardstick)]
+  P <- merge(pairs[target == ta$target & age == ta$age & source %chin% CPGD_LADDER_SOURCES, .(pk, yardstick, source, hit = d == y)],
+             Yk, by = c("pk", "yardstick"))[, .(pk, source, hit)]
+  P <- unique(P, by = c("pk", "source")); setkey(P, pk)
+  M <- P[, .(n_all = .N, k_all = sum(hit)), by = source]; w <- wilson(M$k_all, M$n_all); M[, `:=`(agree_all = w$p, lo_all = w$lo)]
+  FG <- lapply(CPGD_LADDER_SOURCES, function(s) fig_new(s, ta$target, ta$age)); names(FG) <- CPGD_LADDER_SOURCES; FG <- FG[!vapply(FG, is.null, logical(1))]
+  cur <- data.table(source = names(FG), agree = vapply(FG, `[[`, numeric(1), "agree"), lo = vapply(FG, `[[`, numeric(1), "lo"))
+  cur <- cur[admit(source, agree, lo)][order(-lo, -agree, match(source, CPGD_LADDER_SOURCES))]
+  A <- walk(P, cur$source, conflict_pk, FALSE); B <- walk(P, CPGD_LADDER_SOURCES, conflict_pk, TRUE)
+  if (nrow(B$res)) steps[[length(steps) + 1L]] <- copy(B$res)[, `:=`(target = ta$target, age = ta$age, yardstick = paste(fn, collapse = " + "))]
+  TB <- merge(M, cur[, .(source, rank_current = seq_len(.N), carried = agree, carried_lo = lo)], by = "source", all = TRUE)
+  TB <- merge(TB, A$res[, .(source, n_ans = n, k_ans = k, agree_ans = agree, lo_ans = lo, hi_ans = hi)], by = "source", all = TRUE)
+  TB <- merge(TB, B$res[, .(source, step = step, n_step = n, k_step = k, agree_step = agree, lo_step = lo, hi_step = hi)], by = "source", all = TRUE)
+  TB[, `:=`(target = ta$target, age = ta$age, folds = paste(fn, collapse = " + "))]; setorder(TB, rank_current, step, na.last = TRUE); aa[[length(aa) + 1L]] <- TB
+  nz <- function(x, f) ifelse(is.na(x), "", f(x)); f3 <- function(x) sprintf("%.3f", x); fb <- function(x) format(x, big.mark = ",", trim = TRUE)
+  aa_md <- c(aa_md, sprintf("## %s (%s): %s", ta$target, ta$age, paste(fn, collapse = " + ")), "",
+    sprintf("Yardstick pairs: %s. Unanswered under the current order: %s (plus %s abstaining as catalogue conflicts); under the stepwise order: %s (plus %s).",
+            fb(nrow(Yk)), fb(A$unanswered + nrow(Yk) - uniqueN(P$pk)), fb(A$conflicts), fb(B$unanswered + nrow(Yk) - uniqueN(P$pk)), fb(B$conflicts)), "",
+    "| source | all pairs it calls: n | agree | current rank | figure carried (lower) | as answered: n | agree | 95% CI | stepwise step | n | agree | lower |", "|---|---|---|---|---|---|---|---|---|---|---|---|",
+    TB[, sprintf("| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |", source, nz(n_all, fb), nz(agree_all, f3), nz(rank_current, as.character),
+                ifelse(is.na(carried), "", sprintf("%.3f (%.3f)", carried, carried_lo)), nz(n_ans, fb), nz(agree_ans, f3),
+                ifelse(is.na(lo_ans), "", sprintf("[%.3f, %.3f]", lo_ans, hi_ans)), nz(step, as.character), nz(n_step, fb), nz(agree_step, f3), nz(lo_step, f3))], "")
+}
+# child blood: the adult order, walked on HELIX above the first distance band
+ad <- rbindlist(steps, use.names = TRUE)[target == "blood" & age == "adult"][order(step)]
+hx <- dfolds[target == "blood" & age == "child"]$yardstick
+if (nrow(ad) && length(hx)) {
+  top <- ad$source[seq_len(min(c(which(startsWith(ad$source, "distance_only")), nrow(ad) + 1L)) - 1L)]
+  Pc <- unique(pairs[target == "blood" & age == "child" & source %chin% top, .(pk, source, hit = d == y)], by = c("pk", "source")); setkey(Pc, pk)
+  Cw <- walk(Pc, top, conflict_pk, FALSE)$res
+  if (nrow(Cw)) {
+    Cw[, `:=`(step = match(source, ad$source), target = "blood", age = "child", yardstick = paste(hx, collapse = " + "))]
+    steps[[length(steps) + 1L]] <- Cw
+    aa_md <- c(aa_md, sprintf("## blood (child): %s, in the adult order, above the first distance band", paste(hx, collapse = " + ")), "",
+      "| adult step | source | as answered: n | agree | 95% CI | carried in child blood |", "|---|---|---|---|---|---|",
+      Cw[order(step), sprintf("| %d | %s | %s | %.3f | [%.3f, %.3f] | %s |", step, source, format(n, big.mark = ",", trim = TRUE), agree, lo, hi,
+                              ifelse(n >= 100L, "this figure", "the adult figure (fewer than 100 pairs)"))], "")
+  }
+}
+STEPS <- rbindlist(steps, use.names = TRUE)[order(target, age, step), .(target, age, step, source, yardstick, n, k, agree, lo, hi)]
+fwrite(rbindlist(aa, fill = TRUE), out_aa_csv); writeLines(aa_md, out_aa_md)
+cat(sprintf("wrote %s and %s\n", out_aa_md, out_aa_csv))
 
 # ---- the package table ---------------------------------------------------------
 if (!is.null(out_r)) {
@@ -377,6 +508,24 @@ if (!is.null(out_r)) {
     paste0("  lo = c(\n", wrap(num(x$lo), 8L), "),"),
     paste0("  hi = c(\n", wrap(num(x$hi), 8L), "),"),
     "  stringsAsFactors = FALSE)")
+  s <- STEPS
+  body <- c(body, "",
+    "# The ladder of each tissue as it answers (the as-answered section of the same script; see",
+    "# tools/reports/validate_rung_accuracy_as_answered.md): at each step the source with the highest lower",
+    "# bound on the held-out pairs still unanswered answers them. The order of the ladder and the figure a",
+    "# call carries (R/rung_accuracy.R). Child blood: the adult order, on HELIX, above the first distance band.",
+    "CPGD_LADDER_STEPS <- data.frame(",
+    paste0("  target = c(\n", wrap(q(s$target), 4L), "),"),
+    paste0("  age = c(\n", wrap(q(s$age), 6L), "),"),
+    paste0("  step = c(\n", wrap(int(s$step), 12L), "),"),
+    paste0("  source = c(\n", wrap(q(s$source)), "),"),
+    paste0("  yardstick = c(\n", wrap(q(s$yardstick)), "),"),
+    paste0("  n = c(\n", wrap(int(s$n), 8L), "),"),
+    paste0("  k = c(\n", wrap(int(s$k), 8L), "),"),
+    paste0("  agree = c(\n", wrap(num(s$agree), 8L), "),"),
+    paste0("  lo = c(\n", wrap(num(s$lo), 8L), "),"),
+    paste0("  hi = c(\n", wrap(num(s$hi), 8L), "),"),
+    "  stringsAsFactors = FALSE)")
   writeLines(body, out_r)
-  cat(sprintf("wrote %s (%d rows)\n", out_r, nrow(x)))
+  cat(sprintf("wrote %s (%d rows, %d ladder steps)\n", out_r, nrow(x), nrow(s)))
 }

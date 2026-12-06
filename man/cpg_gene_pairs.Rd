@@ -141,7 +141,8 @@ is right for a pair that is coupled across people. \code{"contrast"}
 and its gene both differ between two groups, how often does the called
 sign match the direction the two moved, net of the contrast's own share
 of positive and negative pairs. It is read per pair from the table
-\code{contrast_accuracy_blood} (directory named by
+\code{contrast_accuracy_blood} (a file of the cpgdirectionData Zenodo
+record, doi:10.5281/zenodo.22225163, read from the directory named by
 \code{options(cpgdirection.data_dir = )}), is never below 0.5, and is
 0.5 (no weight) for a called pair the table does not hold. Directions,
 rungs, usability and the pair set are those of \code{"lower"}; only
@@ -159,7 +160,8 @@ whether the CpG and the gene move together in the first place, and in
 most evidence classes most pairs do not. Blood only; every other tissue
 gets \code{NA}. Directions, rungs, accuracies and the pair set never
 change, and \code{FALSE} returns the object as before. Needs the table
-\code{coupling_scores_blood} in the directory named by
+\code{coupling_scores_blood} (a file of the cpgdirectionData Zenodo
+record, doi:10.5281/zenodo.22225163) in the directory named by
 \code{options(cpgdirection.data_dir = )}; without it the columns are
 \code{NA} and a message says so.}
 
@@ -224,7 +226,9 @@ A \code{data.table} of class \code{cpgd_pairs}, one row per
       these columns enters the ladder, and they are filled whether or not
       the pair is usable}
     \item{usable, abstain_reason}{pair-specific: one gene of a CpG can be
-      usable while another abstains}
+      usable while another abstains. Where a pair is held only by a source
+      that is not in the tissue's ladder, \code{abstain_reason} names that
+      source (\code{best_evidence} keeps its class)}
     \item{n_targets_for_cpg, is_coeffect}{co-effect accounting}
     \item{smr_child_blood_helix}{with \code{age_group = "child"} or
       \code{"any"}: HELIX child-blood detection of the pair's SMR row

@@ -28,6 +28,9 @@
 ## of genes the CpG is paired with. The fitted probability at a neutral base
 ## rate is the contrast accuracy. Values below 0.5 are kept in the table; the
 ## package floors them at 0.5, so a weight never reverses a sign.
+## Dec 2026: the stepwise blood ladder also answers with pairs measured in two
+## or more nasal donor groups (measured_nasal_replicated). The two nasal rungs
+## are one level here (measured_nasal), as the two solid-tissue rungs are.
 ##
 ## Check. Each contrast is predicted from a fit on the six contrasts that
 ## share neither of its cell types; the report gives predicted against
@@ -69,8 +72,9 @@ a <- merge(a, cs, by = c("probe", "gene"), all.x = TRUE); a <- merge(a, ct, by =
 a[is.na(bp_n), bp_n := 0L][, pid := .I]
 cat("called blood pairs:", nrow(a), "| with a coupling score:", sum(!is.na(a$score)), "| held inside a purified cell type:", sum(a$bp_n > 0), "\n")
 a[, rg := rung][grepl("^catalogue_single", rung), rg := "catalogue_single"][grepl("^catalogue_consensus", rung), rg := "catalogue_consensus"][
-  grepl("^distance_only", rung), rg := "distance_only"][grepl("^measured_solid", rung), rg := "measured_solid"]
-RG <- c("smr_acc_80", "measured_blood_replicated", "measured_blood_single", "measured_nasal_single", "measured_solid", "onco_consensus",
+  grepl("^distance_only", rung), rg := "distance_only"][grepl("^measured_solid", rung), rg := "measured_solid"][
+  grepl("^measured_nasal", rung), rg := "measured_nasal"]
+RG <- c("smr_acc_80", "measured_blood_replicated", "measured_blood_single", "measured_nasal", "measured_solid", "onco_consensus",
         "smr_acc_95", "smr_acc_90", "smr_acc_65", "smr_acc_55", "catalogue_consensus", "catalogue_single", "distance_only")
 if (length(new <- setdiff(unique(a$rg), RG))) stop("rung(s) this script does not know: ", paste(new, collapse = ", "), ". Add them to RG and refit.")
 a[, tr := factor(rg, levels = RG)]

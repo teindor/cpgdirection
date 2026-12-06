@@ -353,6 +353,40 @@ test_that("the distance layer resolves a pair no catalogue holds", {
   expect_equal(p$abs_dist, 500)
 })
 
+test_that("a pair held only by a source outside the tissue's ladder says so", {
+  # the helper: sources that hold a sign but are not in the order, in ladder order
+  cand <- list(distance_only_b5 = c(1, NA, -1, NA), catalogue_single_solid_A = c(NA, NA, 1, 1),
+               smr_acc_95 = c(NA, -1, NA, NA))
+  expect_identical(cpgdirection:::.cpgd_held_not_admitted(cand, c("smr_acc_95", "distance_only_b1"), 4L),
+                   c("distance_only_b5", NA, "catalogue_single_solid_A, distance_only_b5", "catalogue_single_solid_A"))
+  expect_identical(cpgdirection:::.cpgd_held_not_admitted(cand, names(cand), 4L), rep(NA_character_, 4L))
+  # through the pair path: a CpG 32 kb from the TSS, where the three distance
+  # curves agree, holds a sign from its distance band and from nothing else.
+  # In a tissue whose ladder has that band the pair is called; in a tissue
+  # whose ladder does not, the reason names the band instead of saying the
+  # curves "sit on 0.5". The evidence class is unchanged.
+  skip_if_not(file.exists(system.file("extdata", "distance_curves.csv", package = "cpgdirection")))
+  srcs <- src_with(manifest = fx_manifest(cpg_id = CG1, target_gene = "GENEA"))
+  srcs$cpg_pos  <- data.table(cpg_id = CG1, chr = "chr1", pos = 1000000L)
+  srcs$gene_tss <- data.table(gene = "GENEA", chr = "chr1", tss = 1032000L, strand = "+")
+  seen <- character()
+  for (tis in c("blood", "nasal_epithelium", "solid_tissue")) {
+    p <- cpg_gene_pairs(CG1, tissue = tis, universal = TRUE, verbose = FALSE, sources = srcs)
+    band <- cpgdirection:::.cpgd_distance_key("distance_only", p$abs_dist)
+    expect_true(isTRUE(p$dist_unanimous))
+    if (band %in% cpgdirection:::.cpgd_rung_order(tis)) {
+      expect_true(p$usable); expect_identical(p$best_rung, band); expect_identical(p$abstain_reason, "")
+      seen <- c(seen, "called")
+    } else {
+      expect_false(p$usable); expect_true(is.na(p$best_direction))
+      expect_identical(p$best_evidence, "distance_uninformative")
+      expect_identical(p$abstain_reason, sprintf("held only by %s, not admitted in %s (not validated above .50 where it would answer)", band, tis))
+      seen <- c(seen, "not admitted")
+    }
+  }
+  expect_true("not admitted" %in% seen)        # the December ladder leaves this band out of at least one tissue
+})
+
 # ---- warnings --------------------------------------------------------------
 
 test_that("a CpG with no mapping warns about the resources, not 'supply genes'", {
